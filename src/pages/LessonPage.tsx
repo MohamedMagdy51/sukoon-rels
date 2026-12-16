@@ -1,17 +1,18 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import gsap from 'gsap';
-import { useGSAP } from '@gsap/react';
+import { Suspense, useEffect, useState, type RefObject } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
+  ChevronDown,
+  ClipboardCheck,
   Clock,
   FlaskConical,
   Home,
-  ShieldAlert,
+  ListTree,
+  RotateCcw,
 } from 'lucide-react';
 import { CategoryIcon } from '../components/CategoryIcon';
+import { CompletionToggle } from '../components/CompletionToggle';
 import { LessonSidebar } from '../components/LessonSidebar';
 import { MarkdownRenderer } from '../components/MarkdownRenderer';
 import { QuizEngine } from '../components/QuizEngine';
@@ -19,128 +20,146 @@ import { TableOfContents } from '../components/TableOfContents';
 import { resolveCategoryMeta } from '../data/categories';
 import { getQuizForLesson } from '../data/quizzes';
 import { getLabComponent } from '../labs';
-import { getAdjacentLessons, getLessonByParams } from '../lib/content';
+import { formatMinutes, formatQuestions } from '../lib/arabic';
+import { catalog, getAdjacentLessons, getLessonByParams } from '../lib/content';
+import { safeScrollAndFocus } from '../lib/motion';
 import { useAppState } from '../lib/storage';
-
-gsap.registerPlugin(useGSAP);
 
 interface LessonPageProps {
   sidebarOpen: boolean;
   onCloseSidebar: () => void;
+  menuTriggerRef: RefObject<HTMLButtonElement | null>;
 }
 
-export function LessonPage({ sidebarOpen, onCloseSidebar }: LessonPageProps) {
+interface LessonLocationState {
+  headingId?: string;
+}
+
+export function LessonPage({
+  sidebarOpen,
+  onCloseSidebar,
+  menuTriggerRef,
+}: LessonPageProps) {
   const { categoryId, slug } = useParams();
+  const location = useLocation();
   const lesson = getLessonByParams(categoryId, slug);
-  const { readLessons, toggleLessonRead } = useAppState();
+  const { isLessonCompleted, toggleLessonCompleted, recordLessonVisit } = useAppState();
   const [labKey, setLabKey] = useState(0);
-  const articleRef = useRef<HTMLElement>(null);
+
+  const locationState = location.state as LessonLocationState | null;
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [categoryId, slug]);
+    if (!lesson) return;
+    recordLessonVisit(lesson.categoryId, lesson.id);
 
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-      mm.add({ reduceMotion: '(prefers-reduced-motion: reduce)' }, (context) => {
-        const reduce = context.conditions?.reduceMotion ?? false;
-        gsap.from('.lesson-header-anim', {
-          y: reduce ? 0 : 12,
-          autoAlpha: 0,
-          duration: reduce ? 0 : 0.4,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity,visibility',
-        });
+    if (locationState?.headingId) {
+      const frame = requestAnimationFrame(() => {
+        const target = document.getElementById(locationState.headingId!);
+        if (target) safeScrollAndFocus(target);
       });
-    },
-    { scope: articleRef, dependencies: [categoryId, slug], revertOnUpdate: true }
-  );
+      return () => cancelAnimationFrame(frame);
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [lesson, locationState?.headingId, recordLessonVisit]);
 
   if (!lesson) {
     return (
-      <div className="mx-auto flex min-h-[70vh] max-w-xl flex-col items-center justify-center px-4 text-center">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto flex min-h-[70vh] max-w-xl flex-col items-center justify-center px-4 text-center"
+      >
         <div className="font-mono text-sm text-accent">404</div>
         <h1 className="mt-2 text-2xl font-bold text-ink">الدرس غير موجود</h1>
         <p className="mt-2 text-sm text-ink-secondary">
-          تأكد من رابط الدرس أو ارجع للفهرس الرئيسي لاختيار مفهوم من التصنيفات المتاحة.
+          تأكد من رابط الدرس أو ارجع إلى صفحة المواد لاختيار درس متاح.
         </p>
-        <Link
-          to="/"
-          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink"
-        >
-          <Home className="h-4 w-4" />
-          العودة للرئيسية
+        <Link to="/" className="ui-btn-primary mt-6">
+          <Home className="h-4 w-4" aria-hidden="true" />
+          العودة إلى كل المواد
         </Link>
-      </div>
+      </main>
     );
   }
 
   const category = resolveCategoryMeta(lesson.categoryId);
+  const categoryRecord = catalog.categories.find((c) => c.meta.id === lesson.categoryId);
+  const subjectLessons = categoryRecord?.lessons ?? [];
+  const allSubjectCompleted =
+    subjectLessons.length > 0 && subjectLessons.every((l) => isLessonCompleted(l.id));
+
   const LabComponent = getLabComponent(lesson.id);
   const quizQuestions = getQuizForLesson(lesson.id);
   const { prev, next } = getAdjacentLessons(lesson.id);
-  const isRead = Boolean(readLessons[lesson.id]);
+  const completed = isLessonCompleted(lesson.id);
 
   function jumpTo(id: string) {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    safeScrollAndFocus(document.getElementById(id));
   }
 
   return (
     <div className="mx-auto flex max-w-[1440px]">
-      {/* Right Sidebar: Focused ONLY on the active subject */}
       <LessonSidebar
         categoryId={lesson.categoryId}
         activeLessonId={lesson.id}
         mobileOpen={sidebarOpen}
         onCloseMobile={onCloseSidebar}
+        returnFocusRef={menuTriggerRef}
       />
 
-      {/* Main Reading Canvas */}
-      <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 lg:px-12">
-        <article ref={articleRef} className="mx-auto max-w-[78ch]">
-          {/* Breadcrumbs */}
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="min-w-0 flex-1 px-4 py-8 sm:px-8 lg:px-12"
+      >
+        <article className="mx-auto max-w-[66ch]">
+          {/* Breadcrumbs: All Subjects / Subject Page / Lesson # */}
           <nav
             aria-label="مسار التنقل"
-            className="mb-5 flex flex-wrap items-center gap-2 text-xs text-ink-muted"
+            className="mb-4 flex flex-wrap items-center gap-2 text-xs text-ink-muted"
           >
             <Link to="/" className="transition-colors hover:text-ink">
               كل المواد
             </Link>
-            <span>/</span>
-            <span className="inline-flex items-center gap-1.5 font-semibold text-ink-secondary">
+            <span aria-hidden="true">/</span>
+            <Link
+              to={`/subject/${category.id}`}
+              className="inline-flex items-center gap-1.5 font-semibold text-ink-secondary transition-colors hover:text-ink"
+            >
               <CategoryIcon
                 icon={category.icon}
                 className="h-3.5 w-3.5"
                 style={{ color: category.accent }}
               />
               {category.name}
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="font-mono font-bold" style={{ color: category.accent }}>
+              الدرس {lesson.number}
             </span>
-            <span>/</span>
-            <span className="font-mono font-bold text-accent">{lesson.number}</span>
           </nav>
 
-          {/* Lesson Masthead */}
-          <header className="lesson-header-anim mb-8 border-b border-border pb-7">
-            <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-ink sm:text-3xl">
-              {lesson.fullTitle}
+          {/* Editorial Lesson Masthead — H1 cleanly dominates .editorial-prose H2 at all viewports */}
+          <header className="mb-8 border-b border-border pb-6">
+            <h1 className="text-3xl font-extrabold leading-snug text-ink sm:text-4xl">
+              {lesson.title}
             </h1>
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 font-mono">
-                  <Clock className="h-3.5 w-3.5 text-ink-muted" />
-                  {lesson.readingMinutes} دقائق قراءة
+                <span className="inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border border-border bg-surface px-3">
+                  <Clock className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+                  <span>{formatMinutes(lesson.readingMinutes)} قراءة</span>
                 </span>
 
                 {LabComponent && (
                   <button
                     type="button"
                     onClick={() => jumpTo('interactive-lab')}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 font-medium transition-colors hover:border-accent/60 hover:text-accent"
+                    className="ui-btn"
                   >
-                    <FlaskConical className="h-3.5 w-3.5 text-accent" />
-                    المعمل العملي
+                    <FlaskConical className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                    <span>المعمل العملي</span>
                   </button>
                 )}
 
@@ -148,157 +167,217 @@ export function LessonPage({ sidebarOpen, onCloseSidebar }: LessonPageProps) {
                   <button
                     type="button"
                     onClick={() => jumpTo('lesson-quiz')}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 font-medium transition-colors hover:border-accent/60 hover:text-accent"
+                    className="ui-btn"
                   >
-                    <ShieldAlert className="h-3.5 w-3.5 text-accent" />
-                    اختبار الفهم ({quizQuestions.length} سؤال)
+                    <ClipboardCheck className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                    <span>الاختبار ({formatQuestions(quizQuestions.length)})</span>
                   </button>
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={() => toggleLessonRead(lesson.id)}
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-1.5 text-xs font-bold transition-colors ${
-                  isRead
-                    ? 'border-success/50 bg-success/15 text-success'
-                    : 'border-border-strong bg-surface text-ink-secondary hover:border-accent hover:text-ink'
-                }`}
-              >
-                <span
-                  className={`flex h-4 w-4 items-center justify-center rounded border ${
-                    isRead
-                      ? 'border-success bg-success text-bg'
-                      : 'border-border-strong bg-bg text-transparent'
-                  }`}
-                >
-                  <Check className="h-3 w-3 stroke-[3]" />
-                </span>
-                {isRead ? 'خلصت الدرس ده' : 'علّم إني خلصته'}
-              </button>
+              <CompletionToggle
+                completed={completed}
+                lessonTitle={lesson.title}
+                onToggle={() => toggleLessonCompleted(lesson.id)}
+                variant="pill"
+              />
             </div>
+
+            {/* Collapsible Inline TOC for mobile, tablet, and laptops below xl */}
+            {lesson.headings.length > 0 && (
+              <details className="mt-5 rounded-[var(--radius-control)] border border-border bg-surface xl:hidden">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 py-2.5 text-xs font-bold text-ink">
+                  <span className="inline-flex items-center gap-2">
+                    <ListTree className="h-4 w-4 text-accent" aria-hidden="true" />
+                    <span>محتويات هذا الدرس ({lesson.headings.length})</span>
+                  </span>
+                  <ChevronDown className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                </summary>
+                <ul className="space-y-1 border-t border-border px-4 py-3 text-xs">
+                  {lesson.headings.map((h) => (
+                    <li key={h.id}>
+                      <button
+                        type="button"
+                        onClick={() => jumpTo(h.id)}
+                        className={`block min-h-9 w-full cursor-pointer py-1 text-start text-ink-secondary transition-colors hover:text-accent ${
+                          h.level === 3 ? 'ps-4' : 'font-semibold text-ink'
+                        }`}
+                      >
+                        {h.text}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </header>
 
-          {/* Full Deep Markdown Content */}
+          {/* Deep Markdown Content */}
           <MarkdownRenderer markdown={lesson.bodyMarkdown} />
 
-          {/* Interactive Practical Lab */}
+          {/* End-of-Reading Completion Bar (no scrolling back to top needed) */}
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-y border-border py-4">
+            <div className="text-sm font-semibold text-ink">
+              {completed ? 'تم تسجيل إتمام هذا الدرس في تقدمك.' : 'هل أتممت قراءة وفهم هذا الدرس؟'}
+            </div>
+            <CompletionToggle
+              completed={completed}
+              lessonTitle={lesson.title}
+              onToggle={() => toggleLessonCompleted(lesson.id)}
+              variant="pill"
+            />
+          </div>
+
+          {/* Interactive Practical Workbench (Distinct Recessed Editorial Framing) */}
           {LabComponent && (
             <section
               id="interactive-lab"
-              className="mt-14 scroll-mt-24 overflow-hidden rounded-xl border border-border bg-surface"
+              tabIndex={-1}
+              className="mt-14 scroll-mt-24 border-t-2 border-accent bg-elevated/35 p-5 sm:p-6"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-elevated/60 px-5 py-4 sm:px-6">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <FlaskConical className="h-4.5 w-4.5 text-accent" />
-                    <h2 className="text-lg font-extrabold text-ink">
-                      المعمل العملي التفاعلي — جرّب الفكرة بعينك
-                    </h2>
+                    <FlaskConical className="h-4.5 w-4.5 text-accent" aria-hidden="true" />
+                    <h2 className="text-lg font-bold text-ink">المعمل العملي التفاعلي</h2>
                   </div>
-                  <p className="mt-0.5 text-xs text-ink-secondary">
-                    بيئة تطبيقية حقيقية بتشغّل السيناريوهات والـ Bugs المذكورة في الشرح لحظياً.
+                  <p className="mt-1 text-xs text-ink-secondary">
+                    اختبر المفاهيم والأخطاء المشروحة في الدرس بشكل عملي مباشر.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setLabKey((k) => k + 1)}
-                  className="cursor-pointer rounded-md border border-border bg-bg px-2.5 py-1 font-mono text-[11px] text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+                  className="ui-btn"
                 >
-                  Reset Lab
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>إعادة ضبط المعمل</span>
                 </button>
               </div>
 
-              <div className="p-5 sm:p-6">
-                <Suspense
-                  fallback={
-                    <div className="flex h-64 items-center justify-center rounded-lg border border-border bg-bg font-mono text-xs text-ink-muted">
-                      جاري تحميل المعمل التفاعلي...
-                    </div>
-                  }
-                >
-                  <LabComponent key={`${lesson.id}-${labKey}`} />
-                </Suspense>
-              </div>
+              <Suspense
+                fallback={
+                  <div className="flex h-64 items-center justify-center rounded-[var(--radius-control)] border border-border bg-bg font-mono text-xs text-ink-muted">
+                    جاري تحميل المعمل التفاعلي...
+                  </div>
+                }
+              >
+                <LabComponent key={`${lesson.id}-${labKey}`} />
+              </Suspense>
             </section>
           )}
 
           {/* Hard Senior Quiz (15 Questions) */}
           {quizQuestions && quizQuestions.length > 0 && (
-            <div className="mt-12">
+            <div className="mt-14">
               <QuizEngine
                 lessonId={lesson.id}
                 lessonTitle={lesson.title}
                 questions={quizQuestions}
+                nextLesson={next}
+                subjectId={category.id}
+                subjectName={category.name}
               />
             </div>
           )}
 
-          {/* Same-Subject Prev / Next Navigation Footer */}
+          {/* Same-Subject Footer Navigation — collapses cleanly on single-lesson subjects */}
           <nav
             aria-label={`التنقل بين دروس ${category.name}`}
-            className="mt-12 grid gap-3 border-t border-border pt-8 sm:grid-cols-2"
+            className="mt-12 border-t border-border pt-8"
           >
-            {prev ? (
+            {!prev && !next ? (
               <Link
-                to={`/lesson/${prev.categoryId}/${prev.slug}`}
-                className="group flex flex-col rounded-xl border border-border bg-surface p-4 transition-colors hover:border-border-strong hover:bg-elevated/50"
+                to={`/subject/${category.id}`}
+                className={`ui-surface group flex items-center justify-between p-4 transition-colors hover:border-border-strong ${
+                  allSubjectCompleted ? 'border-success/45 bg-success/8' : ''
+                }`}
               >
-                <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
-                  <ArrowRight className="h-3.5 w-3.5" />
-                  الدرس السابق في {category.name}
-                </span>
-                <span className="mt-1 text-sm font-bold text-ink group-hover:text-accent">
-                  {prev.number} · {prev.title}
-                </span>
+                <div>
+                  <span className="text-xs text-ink-muted">
+                    {allSubjectCompleted
+                      ? `أتممت جميع دروس ${category.name}`
+                      : `العودة إلى فهرس المادة`}
+                  </span>
+                  <div className="mt-0.5 text-sm font-bold text-ink group-hover:text-accent">
+                    صفحة مسار {category.name}
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 text-ink-muted group-hover:text-accent" aria-hidden="true" />
               </Link>
             ) : (
-              <Link
-                to="/"
-                className="group flex flex-col rounded-xl border border-border bg-surface p-4 transition-colors hover:border-border-strong hover:bg-elevated/50"
-              >
-                <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
-                  <Home className="h-3.5 w-3.5" />
-                  فهرس المواد
-                </span>
-                <span className="mt-1 text-sm font-bold text-ink group-hover:text-accent">
-                  العودة للرئيسية
-                </span>
-              </Link>
-            )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {prev ? (
+                  <Link
+                    to={`/lesson/${prev.categoryId}/${prev.slug}`}
+                    className="ui-surface group flex flex-col p-4 transition-colors hover:border-border-strong hover:bg-elevated/45"
+                  >
+                    <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>الدرس السابق في {category.name}</span>
+                    </span>
+                    <span className="mt-1 text-sm font-bold text-ink group-hover:text-accent">
+                      {prev.number} · {prev.title}
+                    </span>
+                  </Link>
+                ) : (
+                  <Link
+                    to={`/subject/${category.id}`}
+                    className="ui-surface group flex flex-col p-4 transition-colors hover:border-border-strong hover:bg-elevated/45"
+                  >
+                    <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>فهرس المادة</span>
+                    </span>
+                    <span className="mt-1 text-sm font-bold text-ink group-hover:text-accent">
+                      العودة إلى صفحة {category.name}
+                    </span>
+                  </Link>
+                )}
 
-            {next ? (
-              <Link
-                to={`/lesson/${next.categoryId}/${next.slug}`}
-                className="group flex flex-col items-end rounded-xl border border-border bg-surface p-4 text-left transition-colors hover:border-border-strong hover:bg-elevated/50"
-              >
-                <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
-                  الدرس التالي في {category.name}
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                </span>
-                <span className="mt-1 text-sm font-bold text-ink group-hover:text-accent">
-                  {next.number} · {next.title}
-                </span>
-              </Link>
-            ) : (
-              <Link
-                to="/"
-                className="group flex flex-col items-end rounded-xl border border-success/35 bg-success/8 p-4 text-left transition-colors hover:border-success/60"
-              >
-                <span className="inline-flex items-center gap-1 text-xs text-success">
-                  وصلت لآخر درس في {category.name}
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                </span>
-                <span className="mt-1 text-sm font-bold text-ink">
-                  استعرض باقي المواد
-                </span>
-              </Link>
+                {next ? (
+                  <Link
+                    to={`/lesson/${next.categoryId}/${next.slug}`}
+                    className="ui-surface group flex flex-col items-end p-4 text-end transition-colors hover:border-border-strong hover:bg-elevated/45"
+                  >
+                    <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
+                      <span>الدرس التالي في {category.name}</span>
+                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="mt-1 text-sm font-bold text-ink group-hover:text-accent">
+                      {next.number} · {next.title}
+                    </span>
+                  </Link>
+                ) : (
+                  <Link
+                    to={`/subject/${category.id}`}
+                    className={`ui-surface group flex flex-col items-end p-4 text-end transition-colors hover:border-border-strong ${
+                      allSubjectCompleted ? 'border-success/45 bg-success/8' : ''
+                    }`}
+                  >
+                    <span
+                      className={`inline-flex items-center gap-1 text-xs ${
+                        allSubjectCompleted ? 'text-success' : 'text-ink-muted'
+                      }`}
+                    >
+                      <span>
+                        {allSubjectCompleted
+                          ? `أتممت جميع دروس ${category.name}`
+                          : `نهاية دروس ${category.name} الحالية`}
+                      </span>
+                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="mt-1 text-sm font-bold text-ink group-hover:text-accent">
+                      العودة إلى صفحة {category.name}
+                    </span>
+                  </Link>
+                )}
+              </div>
             )}
           </nav>
         </article>
       </main>
 
-      {/* Left Sidebar (RTL Table of Contents) */}
       <TableOfContents
         headings={lesson.headings}
         hasInteractiveLab={Boolean(LabComponent)}

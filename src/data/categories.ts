@@ -6,20 +6,20 @@ const KNOWN_CATEGORIES: Record<string, CategoryMeta> = {
     name: 'React',
     subtitle: 'الـ Fiber والـ Reconciliation والـ State والـ Routing',
     description:
-      'فهم عميق لمحرك React الداخلي: دورة الـ Render والـ Commit، حفظ وتصفير الـ State، الـ Snapshots، الـ Diffing، وإدارة المسارات في التطبيقات الحديثة.',
-    accent: '#38BDF8',
-    accentSoft: 'rgba(56, 189, 248, 0.12)',
+      'تشريح محرك React من الداخل: دورة الـ Render والـ Commit، حفظ وتصفير الـ State، الـ Snapshots، الـ Diffing، وهندسة المسارات.',
+    accent: 'var(--token-cat-react)',
+    accentSoft: 'var(--token-cat-react-soft)',
     icon: 'react',
     sortOrder: 1,
   },
   javascript: {
     id: 'javascript',
     name: 'JavaScript',
-    subtitle: 'أساسيات المتصفح والـ DOM والـ Engine تحت الكبوت',
+    subtitle: 'المتصفح والـ DOM والمحرك تحت السطح',
     description:
-      'غوص هندسي في سلوك JavaScript وواجهات المتصفح: انتشار الأحداث، الـ Closures، الـ Event Loop، وإدارة الذاكرة والأداء.',
-    accent: '#EAB308',
-    accentSoft: 'rgba(234, 179, 8, 0.12)',
+      'آليات JavaScript وواجهات المتصفح الحقيقية: مراحل انتشار الأحداث، الـ Closures، الـ Event Loop، وإدارة الذاكرة.',
+    accent: 'var(--token-cat-js)',
+    accentSoft: 'var(--token-cat-js-soft)',
     icon: 'javascript',
     sortOrder: 2,
   },
@@ -28,9 +28,9 @@ const KNOWN_CATEGORIES: Record<string, CategoryMeta> = {
     name: 'Three.js',
     subtitle: 'الـ WebGL والـ GPU Pipeline والـ PBR والـ Profiling',
     description:
-      'بناء مشاهد 3D احترافية بـ 60 FPS: ذاكرة الـ VRAM، مصفوفات الكاميرا والـ Z-Buffer، فيزياء الـ PBR والـ Textures، وتشخيص الأداء والـ Shaders.',
-    accent: '#34D399',
-    accentSoft: 'rgba(52, 211, 153, 0.12)',
+      'بناء مشاهد ثلاثية الأبعاد بـ 60 FPS: ذاكرة الـ VRAM، مصفوفات الكاميرا والـ Z-Buffer، فيزياء الـ PBR، وتشخيص الأداء.',
+    accent: 'var(--token-cat-three)',
+    accentSoft: 'var(--token-cat-three-soft)',
     icon: 'threejs',
     sortOrder: 3,
   },
@@ -38,9 +38,9 @@ const KNOWN_CATEGORIES: Record<string, CategoryMeta> = {
     id: 'typescript',
     name: 'TypeScript',
     subtitle: 'نظام الأنواع المتقدم والـ Type Safety',
-    description: 'Generics، Conditional Types، Inference، وهندسة الكود الآمن.',
-    accent: '#60A5FA',
-    accentSoft: 'rgba(96, 165, 250, 0.12)',
+    description: 'الـ Generics، والأنواع الشرطية، والاستنتاج الآلي، وهندسة الكود الآمن.',
+    accent: 'var(--token-cat-ts)',
+    accentSoft: 'var(--token-cat-ts-soft)',
     icon: 'typescript',
     sortOrder: 4,
   },
@@ -48,19 +48,18 @@ const KNOWN_CATEGORIES: Record<string, CategoryMeta> = {
     id: 'nextjs',
     name: 'Next.js',
     subtitle: 'Server Components والـ Caching والـ App Router',
-    description: 'بناء تطبيقات Full-Stack سريعة باستخدام React Server Components و Streaming.',
-    accent: '#A1A1AA',
-    accentSoft: 'rgba(161, 161, 170, 0.14)',
+    description: 'بناء تطبيقات متكاملة باستخدام React Server Components والـ Streaming.',
+    accent: 'var(--token-cat-next)',
+    accentSoft: 'var(--token-cat-next-soft)',
     icon: 'nextjs',
     sortOrder: 5,
   },
 };
 
-const FALLBACK_PALETTE = [
-  { accent: '#F59E0B', soft: 'rgba(245, 158, 11, 0.12)', icon: 'code' as CategoryIconKey },
-  { accent: '#FB7185', soft: 'rgba(251, 113, 133, 0.12)', icon: 'layers' as CategoryIconKey },
-  { accent: '#2DD4BF', soft: 'rgba(45, 212, 191, 0.12)', icon: 'terminal' as CategoryIconKey },
-  { accent: '#A78BFA', soft: 'rgba(167, 139, 250, 0.12)', icon: 'code' as CategoryIconKey },
+const FALLBACK_TOKENS: { accent: string; soft: string; icon: CategoryIconKey }[] = [
+  { accent: 'var(--token-cat-alt-1)', soft: 'var(--token-cat-alt-1-soft)', icon: 'code' },
+  { accent: 'var(--token-cat-alt-2)', soft: 'var(--token-cat-alt-2-soft)', icon: 'layers' },
+  { accent: 'var(--token-cat-alt-3)', soft: 'var(--token-cat-alt-3-soft)', icon: 'terminal' },
 ];
 
 function hashString(input: string): number {
@@ -86,14 +85,14 @@ export function resolveCategoryMeta(categoryId: string): CategoryMeta {
     return KNOWN_CATEGORIES[normalized];
   }
 
-  const pick = FALLBACK_PALETTE[hashString(normalized) % FALLBACK_PALETTE.length];
+  const pick = FALLBACK_TOKENS[hashString(normalized) % FALLBACK_TOKENS.length];
   const displayName = formatFolderName(categoryId);
 
   return {
     id: normalized,
     name: displayName,
-    subtitle: `ملاحظات وشروحات عميقة في ${displayName}`,
-    description: `قسم ${displayName} — تمت إضافته تلقائياً من مجلد الدروس.`,
+    subtitle: `شروحات هندسية معمّقة في ${displayName}`,
+    description: `مسار دراسي متكامل لشرح مفاهيم ${displayName} وتطبيقاتها العملية.`,
     accent: pick.accent,
     accentSoft: pick.soft,
     icon: pick.icon,

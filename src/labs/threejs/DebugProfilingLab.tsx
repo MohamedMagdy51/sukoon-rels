@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { SCENE_PALETTE } from './scenePalette';
 
 interface Telemetry {
   calls: number;
@@ -32,7 +33,7 @@ export default function DebugProfilingLab() {
     if (!el) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0c0f16');
+    scene.background = new THREE.Color(SCENE_PALETTE.background);
 
     const camera = new THREE.PerspectiveCamera(50, el.clientWidth / el.clientHeight, 0.1, 100);
     camera.position.set(5.5, 4.5, 7.5);
@@ -66,7 +67,7 @@ export default function DebugProfilingLab() {
     scene.add(helpersGroup);
 
     // Materials (Standard + Custom GLSL RGB Visual Debuggers!)
-    const standardMat = new THREE.MeshStandardMaterial({ color: '#e5a93b', roughness: 0.35 });
+    const standardMat = new THREE.MeshStandardMaterial({ color: SCENE_PALETTE.amber, roughness: 0.35 });
     const normalDebugMat = new THREE.ShaderMaterial({
       vertexShader: `
         varying vec3 vNormalDir;
@@ -109,7 +110,7 @@ export default function DebugProfilingLab() {
       standardMat,
       COUNT
     );
-    const dummy = new THREE.Object3D();
+    const matrixHelper = new THREE.Object3D();
 
     let idx = 0;
     for (let x = -5; x <= 6; x++) {
@@ -123,9 +124,9 @@ export default function DebugProfilingLab() {
         mesh.position.set(px, py, pz);
         individualGroup.add(mesh);
 
-        dummy.position.set(px, py, pz);
-        dummy.updateMatrix();
-        instancedMesh.setMatrixAt(idx, dummy.matrix);
+        matrixHelper.position.set(px, py, pz);
+        matrixHelper.updateMatrix();
+        instancedMesh.setMatrixAt(idx, matrixHelper.matrix);
         idx++;
       }
     }
@@ -316,7 +317,7 @@ export default function DebugProfilingLab() {
       </div>
 
       {/* WebGL Viewport */}
-      <div className="relative overflow-hidden rounded-xl border border-border-strong bg-[#0c0f16]">
+      <div className="relative overflow-hidden rounded-lg border border-border-strong bg-canvas">
         <div ref={containerRef} className="h-72 w-full sm:h-80" />
       </div>
     </div>

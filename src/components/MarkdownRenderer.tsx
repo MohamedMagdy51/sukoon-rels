@@ -30,7 +30,7 @@ export function MarkdownRenderer({ markdown }: MarkdownRendererProps) {
     h2({ children }) {
       const id = slugger(extractText(children));
       return (
-        <h2 id={id} className="group relative scroll-mt-24">
+        <h2 id={id} tabIndex={-1} className="group relative scroll-mt-24">
           {children}
         </h2>
       );
@@ -38,7 +38,7 @@ export function MarkdownRenderer({ markdown }: MarkdownRendererProps) {
     h3({ children }) {
       const id = slugger(extractText(children));
       return (
-        <h3 id={id} className="group relative scroll-mt-24">
+        <h3 id={id} tabIndex={-1} className="group relative scroll-mt-24">
           {children}
         </h3>
       );
@@ -63,12 +63,13 @@ export function MarkdownRenderer({ markdown }: MarkdownRendererProps) {
         );
       }
       const rawInline = extractText(children);
-      const keepTogether = rawInline.length > 0 && rawInline.length <= 36;
+      // Only prevent wrap on compact tokens so long identifiers never overflow 360px mobile
+      const keepTogether = rawInline.length > 0 && rawInline.length <= 16;
       return (
         <code
           dir="ltr"
           className={`rounded border border-border bg-elevated px-1.5 py-0.5 font-mono text-[0.86em] text-accent ${
-            keepTogether ? 'whitespace-nowrap' : 'break-words'
+            keepTogether ? 'whitespace-nowrap' : '[overflow-wrap:anywhere]'
           }`}
           {...rest}
         >
@@ -78,7 +79,7 @@ export function MarkdownRenderer({ markdown }: MarkdownRendererProps) {
     },
     table({ children }) {
       return (
-        <div className="my-6 overflow-x-auto rounded-lg border border-border bg-surface">
+        <div className="ui-surface my-6 overflow-x-auto">
           <table className="w-full border-collapse text-sm">{children}</table>
         </div>
       );
@@ -88,9 +89,7 @@ export function MarkdownRenderer({ markdown }: MarkdownRendererProps) {
     },
     th({ children }) {
       return (
-        <th className="px-4 py-3 text-right text-xs font-semibold tracking-wide text-ink">
-          {children}
-        </th>
+        <th className="px-4 py-3 text-start text-xs font-bold text-ink">{children}</th>
       );
     },
     td({ children }) {

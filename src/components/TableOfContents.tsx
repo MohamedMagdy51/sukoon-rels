@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { FlaskConical, ShieldAlert } from 'lucide-react';
+import { ClipboardCheck, FlaskConical } from 'lucide-react';
+import { safeScrollAndFocus } from '../lib/motion';
 import type { LessonHeading } from '../types/content';
 
 interface TableOfContentsProps {
@@ -45,19 +46,17 @@ export function TableOfContents({
   function scrollToId(id: string) {
     const el = document.getElementById(id);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      safeScrollAndFocus(el);
       setActiveId(id);
     }
   }
 
   return (
-    <aside className="hidden w-60 shrink-0 xl:block">
+    <aside aria-label="فهرس أقسام الدرس" className="hidden w-60 shrink-0 xl:block">
       <div className="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto px-4 py-8">
-        <div className="mb-3 font-mono text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
-          في هذا الدرس
-        </div>
+        <div className="mb-3 text-xs font-bold text-ink-muted">في هذا الدرس</div>
 
-        <ul className="space-y-1 border-r border-border pr-3 text-xs">
+        <ul className="space-y-1 border-s border-border ps-3 text-xs">
           {headings.map((h) => {
             const isActive = activeId === h.id;
             return (
@@ -65,11 +64,11 @@ export function TableOfContents({
                 <button
                   type="button"
                   onClick={() => scrollToId(h.id)}
-                  className={`block w-full py-1 text-right leading-snug transition-colors ${
-                    h.level === 3 ? 'pr-3 text-[11.5px]' : ''
+                  className={`block w-full cursor-pointer py-1.5 text-start leading-snug transition-colors ${
+                    h.level === 3 ? 'ps-3 text-[11.5px]' : ''
                   } ${
                     isActive
-                      ? 'font-semibold text-accent'
+                      ? 'font-bold text-accent'
                       : 'text-ink-muted hover:text-ink-secondary'
                   }`}
                 >
@@ -86,13 +85,13 @@ export function TableOfContents({
               <button
                 type="button"
                 onClick={() => scrollToId('interactive-lab')}
-                className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium transition-colors ${
+                className={`flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control)] px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                   activeId === 'interactive-lab'
                     ? 'bg-elevated text-accent'
                     : 'text-ink-secondary hover:bg-elevated/60 hover:text-ink'
                 }`}
               >
-                <FlaskConical className="h-3.5 w-3.5 shrink-0 text-accent" />
+                <FlaskConical className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
                 <span>المعمل العملي التفاعلي</span>
               </button>
             )}
@@ -100,14 +99,14 @@ export function TableOfContents({
               <button
                 type="button"
                 onClick={() => scrollToId('lesson-quiz')}
-                className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-xs font-medium transition-colors ${
+                className={`flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control)] px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                   activeId === 'lesson-quiz'
                     ? 'bg-elevated text-accent'
                     : 'text-ink-secondary hover:bg-elevated/60 hover:text-ink'
                 }`}
               >
-                <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-accent" />
-                <span>اختبار الاحتراف (Quiz)</span>
+                <ClipboardCheck className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+                <span>اختبار الفهم</span>
               </button>
             )}
           </div>

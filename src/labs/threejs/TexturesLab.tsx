@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { SCENE_PALETTE } from './scenePalette';
 
 function buildProceduralTileCanvas(): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -13,15 +14,15 @@ function buildProceduralTileCanvas(): HTMLCanvasElement {
   for (let y = 0; y < 256; y += step) {
     for (let x = 0; x < 256; x += step) {
       const dark = ((x + y) / step) % 2 === 0;
-      ctx.fillStyle = dark ? '#182030' : '#d6dce8';
+      ctx.fillStyle = dark ? SCENE_PALETTE.tileDark : SCENE_PALETTE.tileLight;
       ctx.fillRect(x, y, step, step);
     }
   }
-  ctx.strokeStyle = '#e5a93b';
+  ctx.strokeStyle = SCENE_PALETTE.tileAccent;
   ctx.lineWidth = 10;
   ctx.strokeRect(5, 5, 246, 246);
 
-  ctx.fillStyle = '#e5a93b';
+  ctx.fillStyle = SCENE_PALETTE.tileAccent;
   ctx.font = 'bold 42px monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -68,7 +69,7 @@ export default function TexturesLab() {
     if (!el) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0c0f16');
+    scene.background = new THREE.Color(SCENE_PALETTE.background);
 
     const camera = new THREE.PerspectiveCamera(50, el.clientWidth / el.clientHeight, 0.1, 100);
     camera.position.set(0, 1.35, 3.8);
@@ -254,7 +255,7 @@ export default function TexturesLab() {
       </div>
 
       {/* WebGL Canvas */}
-      <div className="relative overflow-hidden rounded-xl border border-border-strong bg-[#0c0f16]">
+      <div className="relative overflow-hidden rounded-lg border border-border-strong bg-canvas">
         <div ref={containerRef} className="h-68 w-full sm:h-76" />
       </div>
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { SCENE_PALETTE } from './scenePalette';
 
 type MaterialKind = 'standard' | 'physical' | 'basic' | 'lambert' | 'phong' | 'normal';
 
@@ -21,7 +22,7 @@ export default function MaterialsLab() {
     if (!el) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0c0f16');
+    scene.background = new THREE.Color(SCENE_PALETTE.background);
 
     const camera = new THREE.PerspectiveCamera(45, el.clientWidth / el.clientHeight, 0.1, 100);
     camera.position.set(0, 1.3, 4.6);
@@ -48,17 +49,17 @@ export default function MaterialsLab() {
     // Main PBR hero knot
     const knotGeom = new THREE.TorusKnotGeometry(0.85, 0.28, 128, 32);
     const mats: Record<MaterialKind, THREE.Material> = {
-      standard: new THREE.MeshStandardMaterial({ color: '#f5c542', metalness: 1, roughness: 0.18 }),
+      standard: new THREE.MeshStandardMaterial({ color: SCENE_PALETTE.gold, metalness: 1, roughness: 0.18 }),
       physical: new THREE.MeshPhysicalMaterial({
-        color: '#f5c542',
+        color: SCENE_PALETTE.gold,
         metalness: 1,
         roughness: 0.18,
         clearcoat: 1.0,
         clearcoatRoughness: 0.05,
       }),
-      basic: new THREE.MeshBasicMaterial({ color: '#f5c542' }),
-      lambert: new THREE.MeshLambertMaterial({ color: '#f5c542' }),
-      phong: new THREE.MeshPhongMaterial({ color: '#f5c542', shininess: 90 }),
+      basic: new THREE.MeshBasicMaterial({ color: SCENE_PALETTE.gold }),
+      lambert: new THREE.MeshLambertMaterial({ color: SCENE_PALETTE.gold }),
+      phong: new THREE.MeshPhongMaterial({ color: SCENE_PALETTE.gold, shininess: 90 }),
       normal: new THREE.MeshNormalMaterial(),
     };
     const heroMesh = new THREE.Mesh(knotGeom, mats.standard);
@@ -70,7 +71,7 @@ export default function MaterialsLab() {
     alphaCanvas.height = 256;
     const ctx = alphaCanvas.getContext('2d')!;
     ctx.clearRect(0, 0, 256, 256);
-    ctx.fillStyle = '#34d399';
+    ctx.fillStyle = SCENE_PALETTE.cutoutGreen;
     for (let y = 32; y < 256; y += 64) {
       for (let x = 32; x < 256; x += 64) {
         ctx.beginPath();
@@ -89,7 +90,7 @@ export default function MaterialsLab() {
       depthWrite: true,
     });
     const backCutoutMat = new THREE.MeshStandardMaterial({
-      color: '#38bdf8',
+      color: SCENE_PALETTE.sky,
       roughness: 0.4,
       side: THREE.DoubleSide,
     });
@@ -274,7 +275,7 @@ export default function MaterialsLab() {
         بيطلع أسود كحل من غير Environment Map رغم وجود <code>DirectionalLight</code>!
       </p>
 
-      <div className="relative overflow-hidden rounded-xl border border-border-strong bg-[#0c0f16]">
+      <div className="relative overflow-hidden rounded-lg border border-border-strong bg-canvas">
         <div ref={containerRef} className="h-72 w-full sm:h-80" />
       </div>
     </div>

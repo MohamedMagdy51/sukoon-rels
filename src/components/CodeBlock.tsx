@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { Highlight, themes } from 'prism-react-renderer';
 import { useAppState } from '../lib/storage';
@@ -41,6 +41,13 @@ const LABEL_MAP: Record<string, string> = {
 export function CodeBlock({ code, language = 'text', compact = false }: CodeBlockProps) {
   const { theme } = useAppState();
   const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const rawLang = language.toLowerCase().trim() || 'text';
   const prismLang = LANGUAGE_MAP[rawLang] ?? rawLang;
@@ -53,39 +60,38 @@ export function CodeBlock({ code, language = 'text', compact = false }: CodeBloc
     try {
       await navigator.clipboard.writeText(trimmedCode);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Clipboard blocked in non-HTTPS contexts
+      // Clipboard unavailable in restricted contexts
     }
   }
 
   return (
     <div
       dir="ltr"
-      className={`group relative overflow-hidden rounded-lg border border-border bg-code-bg text-left ${
+      className={`ui-surface group relative overflow-hidden bg-code-bg text-left ${
         compact ? 'my-3' : 'my-5'
       }`}
     >
       <div className="flex items-center justify-between border-b border-border bg-elevated/60 px-3.5 py-2">
-        <span className="font-mono text-[11px] font-medium tracking-wider text-ink-muted uppercase">
-          {label}
-        </span>
+        <span className="font-mono text-xs font-medium text-ink-muted">{label}</span>
         {!isDiagram && (
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 rounded px-2 py-0.5 font-mono text-[11px] text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
-            aria-label="Copy code"
+            className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
+            aria-label="نسخ الكود"
           >
             {copied ? (
               <>
-                <Check className="h-3.5 w-3.5 text-success" />
-                <span className="text-success">Copied</span>
+                <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+                <span className="text-success">تم النسخ</span>
               </>
             ) : (
               <>
-                <Copy className="h-3.5 w-3.5" />
-                <span>Copy</span>
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>نسخ</span>
               </>
             )}
           </button>
@@ -93,7 +99,7 @@ export function CodeBlock({ code, language = 'text', compact = false }: CodeBloc
       </div>
 
       {isDiagram ? (
-        <pre className="overflow-x-auto p-4 font-mono text-[12.5px] leading-[1.65] text-ink-secondary">
+        <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-ink-secondary">
           <code>{trimmedCode}</code>
         </pre>
       ) : (
@@ -104,14 +110,14 @@ export function CodeBlock({ code, language = 'text', compact = false }: CodeBloc
         >
           {({ style, tokens, getLineProps, getTokenProps }) => (
             <pre
-              className={`overflow-x-auto font-mono leading-[1.7] ${
-                compact ? 'p-3.5 text-[12.5px]' : 'p-4 text-[13px]'
+              className={`overflow-x-auto font-mono leading-relaxed ${
+                compact ? 'p-3.5 text-xs' : 'p-4 text-[13px]'
               }`}
               style={{ ...style, backgroundColor: 'transparent' }}
             >
               {tokens.map((line, i) => (
                 <div key={i} {...getLineProps({ line })} className="table-row">
-                  <span className="table-cell select-none pr-4 text-right text-[11px] text-ink-muted/50">
+                  <span className="table-cell select-none pr-4 text-right text-[11px] text-ink-muted/55">
                     {i + 1}
                   </span>
                   <span className="table-cell whitespace-pre">

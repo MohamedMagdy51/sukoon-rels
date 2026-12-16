@@ -1,54 +1,56 @@
 import { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { useGSAP } from '@gsap/react';
+import { Link } from 'react-router-dom';
 import {
-  Award,
+  AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   RotateCcw,
-  ShieldAlert,
+  Trophy,
   XCircle,
 } from 'lucide-react';
+import { formatQuestions } from '../lib/arabic';
+import { gsap, MOTION_NO_PREF_QUERY, safeScrollAndFocus, useGSAP } from '../lib/motion';
 import { useAppState } from '../lib/storage';
-import type { QuizDifficulty, QuizQuestion } from '../types/content';
+import type { Lesson, QuizQuestion } from '../types/content';
 import { CodeBlock } from './CodeBlock';
+import { ProgressBar } from './ProgressBar';
 
 interface QuizEngineProps {
   lessonId: string;
   lessonTitle: string;
   questions: QuizQuestion[];
+  nextLesson?: Lesson;
+  subjectId?: string;
+  subjectName?: string;
 }
-
-const DIFFICULTY_STYLES: Record<QuizDifficulty, string> = {
-  'فخ شائع': 'border-amber-500/30 bg-amber-500/10 text-amber-400',
-  'تحت الكبوت': 'border-sky-500/30 bg-sky-500/10 text-sky-400',
-  'تتبع كود': 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
-  معماري: 'border-rose-500/30 bg-rose-500/10 text-rose-400',
-};
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 
 /**
- * Isolates inline JSX tags, code expressions, and technical identifiers as LTR
- * inside Arabic RTL quiz prompts, options, and explanations so angle brackets
- * and punctuation never flip visually.
+ * Isolates inline JSX tags, hex/CSS prefixes (#child, .glb, 0xffd700, !flag),
+ * and code identifiers cleanly as LTR inside Arabic RTL copy.
  */
 function BidiText({ text }: { text: string }) {
   const tokenRegex =
-    /(<\/?[A-Za-z][A-Za-z0-9]*(?:\s+[^<>]*)?\/?>|[A-Za-z_][A-Za-z0-9_$.]*(?:\([^)]*\))?(?:\s*[=<>!+\-*\/]+\s*[A-Za-z0-9_."'\-[\]{}]+)?)/g;
+    /(<\/?[A-Za-z][A-Za-z0-9]*(?:\s+[^<>]*)?\/?>|0x[0-9a-fA-F]+|[#.!][A-Za-z_][A-Za-z0-9_.-]*|[A-Za-z_][A-Za-z0-9_$.]*(?:\([^)]*\))?(?:\s*[=<>!+\-*/]+\s*[A-Za-z0-9_."'\-[\]{}]+)?)/g;
   const parts = text.split(tokenRegex);
 
   return (
     <>
       {parts.map((part, i) => {
         if (!part) return null;
-        // Odd indices are captured code/English tokens; even indices are surrounding Arabic prose
         if (i % 2 === 0) {
           return <span key={i}>{part}</span>;
         }
         const isCodeLike =
           part.startsWith('<') ||
+          part.startsWith('#') ||
+          part.startsWith('.') ||
+          part.startsWith('!') ||
+          part.startsWith('0x') ||
           part.includes('(') ||
           part.includes('.') ||
           part.includes('=') ||
@@ -59,7 +61,7 @@ function BidiText({ text }: { text: string }) {
             <bdi
               key={i}
               dir="ltr"
-              className="mx-0.5 inline rounded bg-elevated/90 px-1 py-0.5 font-mono text-[0.88em] text-ink"
+              className="mx-0.5 inline rounded bg-elevated px-1 py-0.5 font-mono text-[0.88em] text-ink [overflow-wrap:anywhere]"
             >
               {part}
             </bdi>
@@ -75,38 +77,48 @@ function BidiText({ text }: { text: string }) {
   );
 }
 
-gsap.registerPlugin(useGSAP);
+type PendingAction = { type: 'reset' } | { type: 'switch-mode'; target: 'practice' | 'exam' };
 
-export function QuizEngine({ lessonId, lessonTitle, questions }: QuizEngineProps) {
+export function QuizEngine({
+  lessonId,
+  lessonTitle,
+  questions,
+  nextLesson,
+  subjectId,
+  subjectName,
+}: QuizEngineProps) {
   const { quizResults, recordQuizResult } = useAppState();
   const [mode, setMode] = useState<'practice' | 'exam'>('practice');
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [navDirection, setNavDirection] = useState<1 | -1>(1);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [justAutoCompleted, setJustAutoCompleted] = useState(false);
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const questionBodyRef = useRef<HTMLDivElement>(null);
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
-      mm.add({ reduceMotion: '(prefers-reduced-motion: reduce)' }, (context) => {
-        const reduce = context.conditions?.reduceMotion ?? false;
+      mm.add(MOTION_NO_PREF_QUERY, () => {
         gsap.from('.quiz-q-stage', {
-          y: reduce ? 0 : 10,
-          autoAlpha: 0,
-          duration: reduce ? 0 : 0.28,
+          x: navDirection > 0 ? -12 : 12,
+          duration: 0.24,
           ease: 'power2.out',
-          clearProps: 'transform,opacity,visibility',
+          clearProps: 'transform',
         });
       });
     },
     { scope: questionBodyRef, dependencies: [currentIndex, lessonId], revertOnUpdate: true }
   );
 
-  // Reset quiz state whenever switching to another lesson
   useEffect(() => {
     setCurrentIndex(0);
     setAnswers({});
     setSubmitted(false);
+    setJustAutoCompleted(false);
+    setPendingAction(null);
   }, [lessonId]);
 
   const savedResult = quizResults[lessonId];
@@ -117,6 +129,39 @@ export function QuizEngine({ lessonId, lessonTitle, questions }: QuizEngineProps
   const isCurrentRevealed =
     mode === 'practice' ? selectedForCurrent !== undefined : submitted;
 
+  const allDone =
+    (mode === 'practice' && answeredCount === questions.length) || submitted;
+
+  const totalScore = questions.reduce(
+    (acc, q) => acc + (answers[q.id] === q.correctIndex ? 1 : 0),
+    0
+  );
+  const percent = questions.length ? Math.round((totalScore / questions.length) * 100) : 0;
+
+  const wrongIndices = allDone
+    ? questions
+        .map((q, idx) => (answers[q.id] !== q.correctIndex ? idx : -1))
+        .filter((idx) => idx !== -1)
+    : [];
+
+  const firstUnansweredIndex = questions.findIndex((q) => answers[q.id] === undefined);
+
+  function goToIndex(nextIdx: number) {
+    if (nextIdx === currentIndex) return;
+    setNavDirection(nextIdx > currentIndex ? 1 : -1);
+    setCurrentIndex(nextIdx);
+  }
+
+  function finishQuiz(finalAnswers: Record<string, number>) {
+    const score = questions.reduce(
+      (acc, q) => acc + (finalAnswers[q.id] === q.correctIndex ? 1 : 0),
+      0
+    );
+    const passed = recordQuizResult(lessonId, score, questions.length);
+    setJustAutoCompleted(passed);
+    requestAnimationFrame(() => safeScrollAndFocus(summaryRef.current));
+  }
+
   function handleSelectOption(optionIdx: number) {
     if (!question) return;
     if (submitted) return;
@@ -124,80 +169,88 @@ export function QuizEngine({ lessonId, lessonTitle, questions }: QuizEngineProps
 
     const nextAnswers = { ...answers, [question.id]: optionIdx };
     setAnswers(nextAnswers);
+    setPendingAction(null);
 
-    // In practice mode, automatically persist score once all questions are answered
     if (mode === 'practice' && Object.keys(nextAnswers).length === questions.length) {
-      const score = questions.reduce(
-        (acc, q) => acc + (nextAnswers[q.id] === q.correctIndex ? 1 : 0),
-        0
-      );
-      recordQuizResult(lessonId, score, questions.length);
+      finishQuiz(nextAnswers);
     }
   }
 
   function handleSubmitExam() {
-    const score = questions.reduce(
-      (acc, q) => acc + (answers[q.id] === q.correctIndex ? 1 : 0),
-      0
-    );
     setSubmitted(true);
-    recordQuizResult(lessonId, score, questions.length);
+    finishQuiz(answers);
   }
 
-  function handleReset() {
+  function applyReset(nextMode?: 'practice' | 'exam') {
+    if (nextMode) setMode(nextMode);
     setAnswers({});
     setCurrentIndex(0);
     setSubmitted(false);
+    setJustAutoCompleted(false);
+    setPendingAction(null);
   }
 
-  function handleSwitchMode(nextMode: 'practice' | 'exam') {
+  function requestReset() {
+    if (answeredCount > 0 && !allDone) {
+      setPendingAction({ type: 'reset' });
+      return;
+    }
+    applyReset();
+  }
+
+  function requestSwitchMode(nextMode: 'practice' | 'exam') {
     if (nextMode === mode) return;
-    setMode(nextMode);
-    handleReset();
+    if (answeredCount > 0 && !allDone) {
+      setPendingAction({ type: 'switch-mode', target: nextMode });
+      return;
+    }
+    applyReset(nextMode);
   }
 
-  const totalScore = questions.reduce(
-    (acc, q) => acc + (answers[q.id] === q.correctIndex ? 1 : 0),
-    0
-  );
-  const allDone =
-    (mode === 'practice' && answeredCount === questions.length) || submitted;
-  const percent = questions.length ? Math.round((totalScore / questions.length) * 100) : 0;
+  function jumpToNextWrong() {
+    if (wrongIndices.length === 0) return;
+    const afterCurrent = wrongIndices.find((idx) => idx > currentIndex);
+    goToIndex(afterCurrent ?? wrongIndices[0]);
+  }
 
   if (!question) return null;
 
   return (
     <section
       id="lesson-quiz"
-      className="scroll-mt-24 overflow-hidden rounded-xl border border-border bg-surface"
+      tabIndex={-1}
+      className="ui-surface scroll-mt-24 overflow-hidden"
     >
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-elevated/60 px-5 py-4 sm:px-6">
+      {/* Clean Assessment Sheet Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
         <div>
           <div className="flex items-center gap-2">
-            <ShieldAlert className="h-4.5 w-4.5 text-accent" />
-            <h2 className="text-lg font-bold text-ink">اختبار الاحتراف — {lessonTitle}</h2>
+            <ClipboardCheck className="h-5 w-5 text-accent" aria-hidden="true" />
+            <h2 className="text-lg font-bold text-ink">اختبار الفهم — {lessonTitle}</h2>
           </div>
           <p className="mt-1 text-xs text-ink-secondary">
-            {questions.length} أسئلة قوية من دهاليز الشرح وفخاخ الـ Production — للتأكد من الفهم العميق مش الحفظ.
+            {formatQuestions(questions.length)} من تفاصيل الشرح وأخطاء التطبيق الحقيقية (النجاح من
+            70%).
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {savedResult && (
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-bg px-2.5 py-1 font-mono text-xs text-ink-secondary">
-              <Award className="h-3.5 w-3.5 text-accent" />
-              <span>
-                أفضل نتيجة: {savedResult.bestScore}/{savedResult.total}
-              </span>
+            <div className="inline-flex min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border border-border bg-bg px-3 font-mono text-xs text-ink-secondary">
+              <Trophy className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              <span>أفضل نتيجة:</span>
+              <bdi dir="ltr">
+                {savedResult.bestScore}/{savedResult.total}
+              </bdi>
             </div>
           )}
 
-          <div className="inline-flex rounded-lg border border-border bg-bg p-0.5 text-xs">
+          <div className="ui-segmented" role="group" aria-label="وضع الاختبار">
             <button
               type="button"
-              onClick={() => handleSwitchMode('practice')}
-              className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+              aria-pressed={mode === 'practice'}
+              onClick={() => requestSwitchMode('practice')}
+              className={`ui-segmented-btn ${
                 mode === 'practice'
                   ? 'bg-elevated text-ink'
                   : 'text-ink-muted hover:text-ink-secondary'
@@ -207,8 +260,9 @@ export function QuizEngine({ lessonId, lessonTitle, questions }: QuizEngineProps
             </button>
             <button
               type="button"
-              onClick={() => handleSwitchMode('exam')}
-              className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+              aria-pressed={mode === 'exam'}
+              onClick={() => requestSwitchMode('exam')}
+              className={`ui-segmented-btn ${
                 mode === 'exam'
                   ? 'bg-elevated text-ink'
                   : 'text-ink-muted hover:text-ink-secondary'
@@ -220,7 +274,44 @@ export function QuizEngine({ lessonId, lessonTitle, questions }: QuizEngineProps
         </div>
       </div>
 
-      {/* Question Navigator Strip */}
+      {/* Inline Guard Confirmation before wiping in-progress answers */}
+      {pendingAction && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-elevated px-5 py-3 text-xs text-ink sm:px-6"
+        >
+          <span className="inline-flex items-center gap-2 font-medium">
+            <AlertCircle className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+            <span>
+              {pendingAction.type === 'reset'
+                ? `لديك ${answeredCount} إجابات مسجّلة. هل تريد مسحها وإعادة البدء؟`
+                : `تبديل الوضع سيمسح ${answeredCount} إجابات حالية. هل تريد المتابعة؟`}
+            </span>
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                applyReset(
+                  pendingAction.type === 'switch-mode' ? pendingAction.target : undefined
+                )
+              }
+              className="min-h-9 cursor-pointer rounded-[var(--radius-control)] bg-danger px-3 py-1 font-bold text-danger-ink"
+            >
+              تأكيد المسح
+            </button>
+            <button
+              type="button"
+              onClick={() => setPendingAction(null)}
+              className="ui-btn min-h-9"
+            >
+              تراجع
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Question Navigator Strip with Non-Color State Indicators & >= 40px Mobile Hit Targets */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3 sm:px-6">
         <div className="flex flex-wrap items-center gap-1.5">
           {questions.map((q, idx) => {
@@ -231,135 +322,159 @@ export function QuizEngine({ lessonId, lessonTitle, questions }: QuizEngineProps
             const isWrong = revealed && ans !== undefined && ans !== q.correctIndex;
 
             let pillClass = 'border-border bg-bg text-ink-muted hover:border-border-strong';
+            let statusWord = 'غير مُجاب';
+            let statusMark = '';
+
             if (isCorrect) {
-              pillClass = 'border-success/50 bg-success/15 text-success';
+              pillClass = 'border-success/55 bg-success/12 text-success';
+              statusWord = 'إجابة صحيحة';
+              statusMark = '✓';
             } else if (isWrong) {
-              pillClass = 'border-danger/50 bg-danger/15 text-danger';
+              pillClass = 'border-danger/55 bg-danger/12 text-danger';
+              statusWord = 'إجابة خاطئة';
+              statusMark = '✗';
             } else if (ans !== undefined) {
-              pillClass = 'border-accent/50 bg-accent/15 text-accent';
+              pillClass = 'border-accent/55 bg-accent/12 text-accent';
+              statusWord = 'مُجاب';
+              statusMark = '•';
             }
 
             return (
               <button
                 key={q.id}
                 type="button"
-                onClick={() => setCurrentIndex(idx)}
-                className={`flex h-8 w-8 items-center justify-center rounded-md border font-mono text-xs font-semibold transition-all ${pillClass} ${
+                onClick={() => goToIndex(idx)}
+                aria-current={isActive ? 'step' : undefined}
+                aria-label={`سؤال ${idx + 1} — ${statusWord}`}
+                className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-[var(--radius-control)] border font-mono text-xs font-semibold transition-colors sm:h-8 sm:w-8 ${pillClass} ${
                   isActive ? 'ring-2 ring-accent ring-offset-2 ring-offset-surface' : ''
                 }`}
-                aria-label={`سؤال ${idx + 1}`}
               >
-                {idx + 1}
+                <span>{idx + 1}</span>
+                {statusMark && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-1 -end-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-surface text-[9px] font-bold leading-none"
+                  >
+                    {statusMark}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
 
         <span className="font-mono text-xs text-ink-muted">
-          {answeredCount} / {questions.length} مُجاب
+          <bdi dir="ltr">
+            {answeredCount}/{questions.length}
+          </bdi>{' '}
+          مُجاب
         </span>
       </div>
 
-      {/* Active Question Body */}
+      {/* Active Question Stage */}
       <div ref={questionBodyRef} className="p-5 sm:p-6">
         <div className="quiz-q-stage">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-xs font-medium text-ink-muted">
-            السؤال {currentIndex + 1} من {questions.length}
-          </span>
-          <span
-            className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-              DIFFICULTY_STYLES[question.difficulty]
-            }`}
-          >
-            {question.difficulty}
-          </span>
-        </div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-xs font-semibold text-ink-muted">
+              السؤال {currentIndex + 1} من {questions.length}
+            </span>
+            <span className="rounded-[var(--radius-control)] border border-border-strong bg-elevated px-2.5 py-0.5 text-xs font-semibold text-ink-secondary">
+              {question.difficulty}
+            </span>
+          </div>
 
-        <p className="text-[15.5px] font-semibold leading-relaxed text-ink">
-          <BidiText text={question.prompt} />
-        </p>
+          <p className="text-base font-bold leading-relaxed text-ink">
+            <BidiText text={question.prompt} />
+          </p>
 
-        {question.code && (
-          <CodeBlock code={question.code} language={question.codeLang ?? 'jsx'} compact />
-        )}
+          {question.code && (
+            <CodeBlock code={question.code} language={question.codeLang ?? 'jsx'} compact />
+          )}
 
-        {/* Options */}
-        <div className="mt-4 space-y-2.5">
-          {question.options.map((opt, idx) => {
-            const isSelected = selectedForCurrent === idx;
-            const isCorrectOpt = idx === question.correctIndex;
+          {/* Options */}
+          <div className="mt-4 space-y-2.5">
+            {question.options.map((opt, idx) => {
+              const isSelected = selectedForCurrent === idx;
+              const isCorrectOpt = idx === question.correctIndex;
 
-            let borderBg =
-              'border-border bg-bg/70 hover:border-border-strong hover:bg-elevated/60';
-            if (isCurrentRevealed) {
-              if (isCorrectOpt) {
-                borderBg = 'border-success/60 bg-success/10';
-              } else if (isSelected && !isCorrectOpt) {
-                borderBg = 'border-danger/60 bg-danger/10';
-              } else {
-                borderBg = 'border-border bg-bg/40 opacity-65';
+              let borderBg =
+                'border-border bg-bg hover:border-border-strong hover:bg-elevated/60';
+              if (isCurrentRevealed) {
+                if (isCorrectOpt) {
+                  borderBg = 'border-success/60 bg-success/10';
+                } else if (isSelected && !isCorrectOpt) {
+                  borderBg = 'border-danger/60 bg-danger/10';
+                } else {
+                  borderBg = 'border-border bg-bg/50 opacity-70';
+                }
+              } else if (isSelected) {
+                borderBg = 'border-accent bg-accent/10';
               }
-            } else if (isSelected) {
-              borderBg = 'border-accent bg-accent/10';
-            }
 
-            return (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handleSelectOption(idx)}
-                disabled={isCurrentRevealed}
-                className={`flex w-full items-start gap-3 rounded-lg border px-4 py-3 text-right transition-all ${borderBg} ${
-                  isCurrentRevealed ? 'cursor-default' : 'cursor-pointer'
-                }`}
-              >
-                <span
-                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded border font-mono text-xs font-semibold ${
-                    isCurrentRevealed && isCorrectOpt
-                      ? 'border-success bg-success text-bg'
-                      : isCurrentRevealed && isSelected && !isCorrectOpt
-                      ? 'border-danger bg-danger text-white'
-                      : isSelected
-                      ? 'border-accent bg-accent text-accent-ink'
-                      : 'border-border-strong bg-surface text-ink-secondary'
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => handleSelectOption(idx)}
+                  disabled={isCurrentRevealed}
+                  className={`flex min-h-12 w-full items-start gap-3 rounded-[var(--radius-control)] border px-3.5 py-3 text-start transition-colors ${borderBg} ${
+                    isCurrentRevealed ? 'cursor-default' : 'cursor-pointer'
                   }`}
                 >
-                  {OPTION_LETTERS[idx]}
-                </span>
-                <span className="flex-1 text-sm leading-relaxed text-ink">
-                  <BidiText text={opt} />
-                </span>
-                {isCurrentRevealed && isCorrectOpt && (
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" />
-                )}
-                {isCurrentRevealed && isSelected && !isCorrectOpt && (
-                  <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Explanation Box */}
-        {isCurrentRevealed && (
-          <div
-            className={`mt-5 rounded-lg border p-4 text-sm leading-relaxed ${
-              selectedForCurrent === question.correctIndex
-                ? 'border-success/35 bg-success/8 text-ink'
-                : 'border-accent/40 bg-elevated text-ink'
-            }`}
-          >
-            <div className="mb-1.5 font-semibold text-ink">
-              {selectedForCurrent === question.correctIndex
-                ? 'إجابة دقيقة جداً — التحليل الهندسي:'
-                : 'التحليل الصحيح تحت الكبوت:'}
-            </div>
-            <p className="text-ink-secondary">
-              <BidiText text={question.explanation} />
-            </p>
+                  <span
+                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded border font-mono text-xs font-bold ${
+                      isCurrentRevealed && isCorrectOpt
+                        ? 'border-success bg-success text-success-ink'
+                        : isCurrentRevealed && isSelected && !isCorrectOpt
+                        ? 'border-danger bg-danger text-danger-ink'
+                        : isSelected
+                        ? 'border-accent bg-accent text-accent-ink'
+                        : 'border-control-border bg-surface text-ink-secondary'
+                    }`}
+                  >
+                    {OPTION_LETTERS[idx]}
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">
+                    <BidiText text={opt} />
+                  </span>
+                  {isCurrentRevealed && isCorrectOpt && (
+                    <CheckCircle2
+                      className="mt-0.5 h-5 w-5 shrink-0 text-success"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {isCurrentRevealed && isSelected && !isCorrectOpt && (
+                    <XCircle
+                      className="mt-0.5 h-5 w-5 shrink-0 text-danger"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              );
+            })}
           </div>
-        )}
+
+          {/* Explanation Box */}
+          {isCurrentRevealed && (
+            <div
+              aria-live="polite"
+              className={`mt-5 rounded-[var(--radius-control)] border p-4 text-sm leading-relaxed ${
+                selectedForCurrent === question.correctIndex
+                  ? 'border-success/45 bg-success/8 text-ink'
+                  : 'border-accent/45 bg-elevated text-ink'
+              }`}
+            >
+              <div className="mb-1.5 font-bold text-ink">
+                {selectedForCurrent === question.correctIndex
+                  ? 'إجابة صحيحة — التحليل الهندسي:'
+                  : 'التحليل الصحيح تحت السطح:'}
+              </div>
+              <p className="text-ink-secondary [overflow-wrap:anywhere]">
+                <BidiText text={question.explanation} />
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Footer Controls */}
@@ -367,71 +482,122 @@ export function QuizEngine({ lessonId, lessonTitle, questions }: QuizEngineProps
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+              onClick={() => goToIndex(Math.max(0, currentIndex - 1))}
               disabled={currentIndex === 0}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-bg px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-elevated disabled:cursor-not-allowed disabled:opacity-40"
+              className="ui-btn text-ink"
             >
-              <ChevronRight className="h-4 w-4" />
-              السابق
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              <span>السابق</span>
             </button>
             <button
               type="button"
-              onClick={() => setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))}
+              onClick={() => goToIndex(Math.min(questions.length - 1, currentIndex + 1))}
               disabled={currentIndex === questions.length - 1}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-bg px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-elevated disabled:cursor-not-allowed disabled:opacity-40"
+              className="ui-btn text-ink"
             >
-              التالي
-              <ChevronLeft className="h-4 w-4" />
+              <span>التالي</span>
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {mode === 'exam' && !submitted && firstUnansweredIndex !== -1 && (
+              <button
+                type="button"
+                onClick={() => goToIndex(firstUnansweredIndex)}
+                className="ui-btn"
+              >
+                أول سؤال غير مُجاب ({firstUnansweredIndex + 1})
+              </button>
+            )}
+
             {mode === 'exam' && !submitted && (
               <button
                 type="button"
                 onClick={handleSubmitExam}
                 disabled={answeredCount < questions.length}
-                className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                className="ui-btn-primary"
               >
-                تصحيح الاختبار ({answeredCount}/{questions.length})
+                تصحيح الاختبار (
+                <bdi dir="ltr">
+                  {answeredCount}/{questions.length}
+                </bdi>
+                )
               </button>
             )}
+
             {(answeredCount > 0 || submitted) && (
-              <button
-                type="button"
-                onClick={handleReset}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-bg px-3 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-elevated hover:text-ink"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                إعادة الاختبار
+              <button type="button" onClick={requestReset} className="ui-btn">
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>إعادة الاختبار</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Summary Score Banner */}
+        {/* Result Summary Banner with Wrong-Answer Review & Next Lesson CTA */}
         {allDone && (
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border-strong bg-elevated p-4">
-            <div>
-              <div className="text-sm font-bold text-ink">
-                نتيجتك: {totalScore} من {questions.length} ({percent}%)
+          <div
+            ref={summaryRef}
+            tabIndex={-1}
+            aria-live="polite"
+            className="mt-5 space-y-4 rounded-[var(--radius-control)] border border-border-strong bg-elevated p-4 sm:p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="text-base font-bold text-ink">
+                  نتيجتك: {totalScore} من {questions.length} (<bdi dir="ltr">{percent}%</bdi>)
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                  {percent === 100
+                    ? 'إتقان كامل لجميع تفاصيل هذا المفهوم.'
+                    : percent >= 70
+                    ? 'نتيجة قوية — راجع الأسئلة التي أخطأت فيها لتغطية كل الثغرات.'
+                    : 'أعد تجربة المعمل العملي وراجع الشرح في الأسئلة التي أخطأت فيها ثم أعد المحاولة.'}
+                </p>
+                {justAutoCompleted && (
+                  <p className="mt-1.5 text-xs font-semibold text-success">
+                    تم تسجيل هذا الدرس كمكتمل تلقائياً لاجتيازك نسبة 70%.
+                  </p>
+                )}
               </div>
-              <p className="mt-0.5 text-xs text-ink-secondary">
-                {percent === 100
-                  ? 'ممتاز جداً! استوعبت كل دهاليز المفهوم بمستوى Senior.'
-                  : percent >= 70
-                  ? 'فهم قوي جداً! راجع الأسئلة اللي غلطت فيها لتقفيل كل الثغرات.'
-                  : 'المفهوم فيه كام فخ وقعوك — ارجع جرب المعمل التفاعلي وأعد الاختبار.'}
-              </p>
+
+              <div className="w-36">
+                <ProgressBar
+                  percent={percent}
+                  label="نتيجة الاختبار"
+                  color={percent >= 70 ? 'var(--token-success)' : 'var(--token-accent)'}
+                  trackClassName="bg-bg"
+                  heightClassName="h-2.5"
+                />
+              </div>
             </div>
-            <div className="h-2.5 w-36 overflow-hidden rounded-full bg-bg">
-              <div
-                className="h-full rounded-full transition-all duration-500"
-                style={{
-                  width: `${percent}%`,
-                  backgroundColor: percent >= 70 ? 'var(--token-success)' : 'var(--token-accent)',
-                }}
-              />
+
+            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+              {wrongIndices.length > 0 && (
+                <button
+                  type="button"
+                  onClick={jumpToNextWrong}
+                  className="ui-btn text-ink"
+                >
+                  <span>راجع الأخطاء ({wrongIndices.length})</span>
+                </button>
+              )}
+
+              {nextLesson ? (
+                <Link
+                  to={`/lesson/${nextLesson.categoryId}/${nextLesson.slug}`}
+                  className="ui-btn-primary"
+                >
+                  <span>الدرس التالي: {nextLesson.title}</span>
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              ) : subjectId ? (
+                <Link to={`/subject/${subjectId}`} className="ui-btn-primary">
+                  <span>العودة إلى صفحة {subjectName}</span>
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              ) : null}
             </div>
           </div>
         )}

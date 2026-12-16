@@ -12,8 +12,9 @@ import type { QuizResult } from '../types/content';
 export type Theme = 'dark' | 'light';
 
 interface StoredProgress {
-  readLessons: Record<string, boolean>;
+  completedLessons: Record<string, boolean>;
   quizResults: Record<string, QuizResult>;
+  lastVisitedByCategory: Record<string, string>;
 }
 
 const PROGRESS_KEY = 'handbook-progress-v1';
@@ -22,14 +23,19 @@ const THEME_KEY = 'handbook-theme';
 function loadProgress(): StoredProgress {
   try {
     const raw = localStorage.getItem(PROGRESS_KEY);
-    if (!raw) return { readLessons: {}, quizResults: {} };
-    const parsed = JSON.parse(raw) as Partial<StoredProgress>;
+    if (!raw) {
+      return { completedLessons: {}, quizResults: {}, lastVisitedByCategory: {} };
+    }
+    const parsed = JSON.parse(raw) as Partial<StoredProgress> & {
+      readLessons?: Record<string, boolean>;
+    };
     return {
-      readLessons: parsed.readLessons ?? {},
+      completedLessons: parsed.completedLessons ?? parsed.readLessons ?? {},
       quizResults: parsed.quizResults ?? {},
+      lastVisitedByCategory: parsed.lastVisitedByCategory ?? {},
     };
   } catch {
-    return { readLessons: {}, quizResults: {} };
+    return { completedLessons: {}, quizResults: {}, lastVisitedByCategory: {} };
   }
 }
 
@@ -44,11 +50,15 @@ function loadTheme(): Theme {
 interface AppStateContextValue {
   theme: Theme;
   toggleTheme: () => void;
-  readLessons: Record<string, boolean>;
+  completedLessons: Record<string, boolean>;
   quizResults: Record<string, QuizResult>;
-  toggleLessonRead: (lessonId: string) => void;
-  markLessonRead: (lessonId: string) => void;
-  recordQuizResult: (lessonId: string, score: number, total: number) => void;
+  lastVisitedByCategory: Record<string, string>;
+  isLessonCompleted: (lessonId: string) => boolean;
+  setLessonCompleted: (lessonId: string, done: boolean) => void;
+  toggleLessonCompleted: (lessonId: string) => boolean;
+  recordLessonVisit: (categoryId: string, lessonId: string) => void;
+  recordQuizResult: (lessonId: string, score: number, total: number) => boolean;
+  resetCategoryProgress: (categoryId: string, lessonIds: string[]) => void;
   resetAllProgress: () => void;
 }
 
@@ -80,73 +90,124 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
 
-  const toggleLessonRead = useCallback((lessonId: string) => {
+  // Single canonical source of truth for lesson completion across all views.
+  const isLessonCompleted = useCallback(
+    (lessonId: string) => Boolean(progress.completedLessons[lessonId]),
+    [progress.completedLessons]
+  );
+
+  const setLessonCompleted = useCallback((lessonId: string, done: boolean) => {
     setProgress((prev) => ({
       ...prev,
-      readLessons: {
-        ...prev.readLessons,
-        [lessonId]: !prev.readLessons[lessonId],
+      completedLessons: {
+        ...prev.completedLessons,
+        [lessonId]: done,
       },
     }));
   }, []);
 
-  const markLessonRead = useCallback((lessonId: string) => {
+  const toggleLessonCompleted = useCallback(
+    (lessonId: string): boolean => {
+      const nextValue = !progress.completedLessons[lessonId];
+      setProgress((prev) => ({
+        ...prev,
+        completedLessons: {
+          ...prev.completedLessons,
+          [lessonId]: nextValue,
+        },
+      }));
+      return nextValue;
+    },
+    [progress.completedLessons]
+  );
+
+  const recordLessonVisit = useCallback((categoryId: string, lessonId: string) => {
     setProgress((prev) => {
-      if (prev.readLessons[lessonId]) return prev;
+      if (prev.lastVisitedByCategory[categoryId] === lessonId) return prev;
       return {
         ...prev,
-        readLessons: {
-          ...prev.readLessons,
-          [lessonId]: true,
+        lastVisitedByCategory: {
+          ...prev.lastVisitedByCategory,
+          [categoryId]: lessonId,
         },
       };
     });
   }, []);
 
-  const recordQuizResult = useCallback((lessonId: string, score: number, total: number) => {
-    setProgress((prev) => {
-      const existing = prev.quizResults[lessonId];
-      const nextBest = existing ? Math.max(existing.bestScore, score) : score;
-      const passed = score / total >= 0.7;
-      return {
-        readLessons: passed
-          ? { ...prev.readLessons, [lessonId]: true }
-          : prev.readLessons,
-        quizResults: {
-          ...prev.quizResults,
-          [lessonId]: {
-            bestScore: nextBest,
-            total,
-            attempts: (existing?.attempts ?? 0) + 1,
-            lastAttemptAt: new Date().toISOString(),
+  const recordQuizResult = useCallback(
+    (lessonId: string, score: number, total: number): boolean => {
+      const passed = total > 0 && score / total >= 0.7;
+      setProgress((prev) => {
+        const existing = prev.quizResults[lessonId];
+        const nextBest = existing ? Math.max(existing.bestScore, score) : score;
+        return {
+          ...prev,
+          completedLessons: passed
+            ? { ...prev.completedLessons, [lessonId]: true }
+            : prev.completedLessons,
+          quizResults: {
+            ...prev.quizResults,
+            [lessonId]: {
+              bestScore: nextBest,
+              total,
+              attempts: (existing?.attempts ?? 0) + 1,
+              lastAttemptAt: new Date().toISOString(),
+            },
           },
-        },
+        };
+      });
+      return passed;
+    },
+    []
+  );
+
+  const resetCategoryProgress = useCallback((categoryId: string, lessonIds: string[]) => {
+    setProgress((prev) => {
+      const nextCompleted = { ...prev.completedLessons };
+      const nextQuizzes = { ...prev.quizResults };
+      const nextVisited = { ...prev.lastVisitedByCategory };
+      for (const id of lessonIds) {
+        delete nextCompleted[id];
+        delete nextQuizzes[id];
+      }
+      delete nextVisited[categoryId];
+      return {
+        completedLessons: nextCompleted,
+        quizResults: nextQuizzes,
+        lastVisitedByCategory: nextVisited,
       };
     });
   }, []);
 
   const resetAllProgress = useCallback(() => {
-    setProgress({ readLessons: {}, quizResults: {} });
+    setProgress({ completedLessons: {}, quizResults: {}, lastVisitedByCategory: {} });
   }, []);
 
   const value = useMemo(
     () => ({
       theme,
       toggleTheme,
-      readLessons: progress.readLessons,
+      completedLessons: progress.completedLessons,
       quizResults: progress.quizResults,
-      toggleLessonRead,
-      markLessonRead,
+      lastVisitedByCategory: progress.lastVisitedByCategory,
+      isLessonCompleted,
+      setLessonCompleted,
+      toggleLessonCompleted,
+      recordLessonVisit,
       recordQuizResult,
+      resetCategoryProgress,
       resetAllProgress,
     }),
     [
       theme,
       toggleTheme,
       progress,
-      toggleLessonRead,
-      markLessonRead,
+      isLessonCompleted,
+      setLessonCompleted,
+      toggleLessonCompleted,
+      recordLessonVisit,
       recordQuizResult,
+      resetCategoryProgress,
       resetAllProgress,
     ]
   );

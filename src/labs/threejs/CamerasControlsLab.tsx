@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { SCENE_PALETTE } from './scenePalette';
 
 export default function CamerasControlsLab() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -18,7 +19,7 @@ export default function CamerasControlsLab() {
     if (!el) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0c0f16');
+    scene.background = new THREE.Color(SCENE_PALETTE.background);
 
     const aspect = el.clientWidth / el.clientHeight;
     const frustumSize = 8;
@@ -55,7 +56,7 @@ export default function CamerasControlsLab() {
 
     // 3 identical cubes at different Z depths to reveal perspective vs orthographic
     const cubeGeom = new THREE.BoxGeometry(1.1, 1.1, 1.1);
-    const colors = ['#38bdf8', '#e5a93b', '#34d399'];
+    const colors = [SCENE_PALETTE.sky, SCENE_PALETTE.amber, SCENE_PALETTE.emerald];
     const cubes = [-3, 0, 3].map((z, i) => {
       const m = new THREE.Mesh(
         cubeGeom,
@@ -68,8 +69,8 @@ export default function CamerasControlsLab() {
 
     // Two ultra-close overlapping planes (0.0012 units apart) for Z-Fighting demo!
     const planeGeom = new THREE.PlaneGeometry(3.2, 2.2);
-    const matA = new THREE.MeshBasicMaterial({ color: '#e5a93b', side: THREE.DoubleSide });
-    const matB = new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide });
+    const matA = new THREE.MeshBasicMaterial({ color: SCENE_PALETTE.amber, side: THREE.DoubleSide });
+    const matB = new THREE.MeshBasicMaterial({ color: SCENE_PALETTE.sky, side: THREE.DoubleSide });
     const planeA = new THREE.Mesh(planeGeom, matA);
     const planeB = new THREE.Mesh(planeGeom, matB);
     planeA.position.set(2.5, 1.2, 0);
@@ -253,7 +254,7 @@ export default function CamerasControlsLab() {
         ولف الكاميرا حوالين اللوحتين المتلاصقتين على اليمين عشان تشوف الرعشة الحقيقية للـ Z-Buffer!
       </p>
 
-      <div className="relative overflow-hidden rounded-xl border border-border-strong bg-[#0c0f16]">
+      <div className="relative overflow-hidden rounded-lg border border-border-strong bg-canvas">
         <div ref={containerRef} className="h-72 w-full sm:h-80" />
         <div className="pointer-events-none absolute right-2.5 bottom-2.5 rounded bg-black/65 px-2 py-1 text-[10.5px] text-slate-300">
           اسحب للتدوير · Scroll للزوم

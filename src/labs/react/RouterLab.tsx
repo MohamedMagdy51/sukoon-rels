@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, Lock, Unlock } from 'lucide-react';
+import { ArrowLeft, ArrowRight, KeyRound, Lock } from 'lucide-react';
 
 interface HistoryEntry {
   url: string;
@@ -97,7 +97,7 @@ export default function RouterLab() {
                 : 'border-danger/40 bg-danger/10 text-danger'
             }`}
           >
-            {isLoggedIn ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+            {isLoggedIn ? <KeyRound className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
             {isLoggedIn ? 'مسجل دخول (Authenticated)' : 'غير مسجل (Guest)'}
           </button>
 
@@ -267,7 +267,7 @@ export default function RouterLab() {
                 Dynamic Param Route (<code>/products/:productId</code>)
               </div>
               <div className="rounded bg-code-bg p-2.5 font-mono text-[11px] text-ink-secondary" dir="ltr">
-                useParams() → &#123; productId: &quot;{productMatch[1]}&quot; &#125; (typeof === &quot;string&quot; ⚠️)
+                {`useParams() → { productId: "${productMatch[1]}" } (typeof === "string" ⚠️)`}
               </div>
             </div>
           )}
@@ -283,8 +283,8 @@ export default function RouterLab() {
                   type="text"
                   value={sidebarNote}
                   onChange={(e) => setSidebarNote(e.target.value)}
-                  placeholder="اكتب هنا وبدّل بين Overview و Settings..."
-                  className="w-full rounded border border-border bg-bg px-2 py-1 text-[11px] text-ink"
+                  aria-label="ملاحظة داخل القائمة الجانبية الثابتة"
+                  className="ui-input px-2 py-1 text-xs"
                 />
                 <div className="flex gap-1.5">
                   <button

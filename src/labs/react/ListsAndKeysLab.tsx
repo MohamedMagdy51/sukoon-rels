@@ -52,8 +52,8 @@ function UserNoteRow({
         type="text"
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        placeholder={`اكتب ملاحظة تخص ${user.name}...`}
-        className="min-w-44 flex-1 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+        aria-label={`ملاحظة تخص ${user.name}`}
+        className="ui-input min-w-44 flex-1 px-2.5 py-1.5 text-xs"
       />
       <button
         type="button"
@@ -107,35 +107,35 @@ export default function ListsAndKeysLab() {
           <button
             type="button"
             onClick={() => handleSwitchStrategy('index')}
-            className={`rounded-lg border px-3 py-1.5 font-mono text-xs font-semibold ${
+            className={`rounded-md border px-3 py-1.5 font-mono text-xs font-semibold ${
               strategy === 'index'
                 ? 'border-danger bg-danger/15 text-danger'
                 : 'border-border bg-bg text-ink-secondary'
             }`}
           >
-            ❌ key=&#123;index&#125;
+            {`❌ key={index}`}
           </button>
           <button
             type="button"
             onClick={() => handleSwitchStrategy('id')}
-            className={`rounded-lg border px-3 py-1.5 font-mono text-xs font-semibold ${
+            className={`rounded-md border px-3 py-1.5 font-mono text-xs font-semibold ${
               strategy === 'id'
                 ? 'border-success bg-success/15 text-success'
                 : 'border-border bg-bg text-ink-secondary'
             }`}
           >
-            ✅ key=&#123;user.id&#125;
+            {`✅ key={user.id}`}
           </button>
           <button
             type="button"
             onClick={() => handleSwitchStrategy('random')}
-            className={`rounded-lg border px-3 py-1.5 font-mono text-xs font-semibold ${
+            className={`rounded-md border px-3 py-1.5 font-mono text-xs font-semibold ${
               strategy === 'random'
-                ? 'border-amber-500 bg-amber-500/15 text-amber-400'
+                ? 'border-accent bg-accent/15 text-accent'
                 : 'border-border bg-bg text-ink-secondary'
             }`}
           >
-            💥 key=&#123;Math.random()&#125;
+            {`💥 key={Math.random()}`}
           </button>
         </div>
 
@@ -166,7 +166,7 @@ export default function ListsAndKeysLab() {
         )}
         {strategy === 'random' && (
           <>
-            <strong className="text-amber-400">كارثة Math.random():</strong> اكتب حرف في أي خانة وبعدين
+            <strong className="text-accent">كارثة Math.random():</strong> اكتب حرف في أي خانة وبعدين
             دوس &ldquo;Force Parent Re-render&rdquo; — هتلاقي كل الصفوف اتعملها Unmount &amp; Mount
             واتمسح كل اللي كتبته!
           </>

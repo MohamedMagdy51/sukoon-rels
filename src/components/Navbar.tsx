@@ -1,94 +1,139 @@
+import type { RefObject } from 'react';
 import { BookOpenCheck, Menu, Moon, Search, Sun } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { catalog } from '../lib/content';
 import { useAppState } from '../lib/storage';
 
 interface NavbarProps {
+  searchTriggerRef: RefObject<HTMLButtonElement | null>;
+  menuTriggerRef: RefObject<HTMLButtonElement | null>;
   onOpenSearch: () => void;
   onToggleSidebar?: () => void;
   showSidebarToggle?: boolean;
+  sidebarOpen?: boolean;
+  isIsolatedView?: boolean;
+}
+
+function EditorialBrandSeal() {
+  return (
+    <svg
+      width="32"
+      height="32"
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+      className="h-8 w-8 shrink-0"
+    >
+      <rect
+        x="1"
+        y="1"
+        width="30"
+        height="30"
+        rx="5"
+        stroke="currentColor"
+        strokeOpacity="0.28"
+        strokeWidth="1.25"
+      />
+      <path
+        d="M8 9H24M8 16H20M8 23H15"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+      />
+      <circle cx="22.5" cy="22.5" r="2.5" fill="var(--token-accent)" />
+    </svg>
+  );
 }
 
 export function Navbar({
+  searchTriggerRef,
+  menuTriggerRef,
   onOpenSearch,
   onToggleSidebar,
   showSidebarToggle = false,
+  sidebarOpen = false,
+  isIsolatedView = false,
 }: NavbarProps) {
-  const { theme, toggleTheme, readLessons, quizResults } = useAppState();
+  const { theme, toggleTheme, isLessonCompleted } = useAppState();
 
   const totalLessons = catalog.allLessons.length;
-  const completedCount = catalog.allLessons.filter((l) => {
-    const q = quizResults[l.id];
-    const passed = q ? q.bestScore / q.total >= 0.7 : false;
-    return readLessons[l.id] || passed;
-  }).length;
+  const completedCount = catalog.allLessons.filter((l) => isLessonCompleted(l.id)).length;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-bg/92 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
-        <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-40 border-b border-border bg-bg">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2.5">
           {showSidebarToggle && onToggleSidebar && (
             <button
+              ref={menuTriggerRef}
               type="button"
               onClick={onToggleSidebar}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-ink-secondary transition-colors hover:border-border-strong hover:text-ink lg:hidden"
-              aria-label="فتح قائمة الدروس"
+              aria-expanded={sidebarOpen}
+              aria-controls="subject-sidebar-drawer"
+              className="ui-btn-icon lg:hidden"
+              aria-label="فتح قائمة دروس المادة"
             >
-              <Menu className="h-4.5 w-4.5" />
+              <Menu className="h-4.5 w-4.5" aria-hidden="true" />
             </button>
           )}
 
-          <Link to="/" className="group flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-strong bg-surface font-mono text-xs font-bold text-accent transition-colors group-hover:border-accent/60">
-              {'</>'}
-            </span>
-            <div className="leading-tight">
-              <div className="text-sm font-bold tracking-tight text-ink">دليل الاحتراف</div>
-              <div className="hidden font-mono text-[10px] tracking-wider text-ink-muted sm:block">
-                ENGINEERING HANDBOOK
+          <Link to="/" className="group flex min-w-0 items-center gap-2.5 text-ink">
+            <EditorialBrandSeal />
+            <div className="min-w-0 leading-tight">
+              <div className="truncate font-heading text-sm font-bold text-ink transition-colors group-hover:text-accent">
+                دليل الاحتراف
               </div>
+              <div className="hidden text-xs text-ink-muted sm:block">موسوعة هندسة البرمجيات</div>
             </div>
           </Link>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* Search Trigger */}
+        <div className="flex shrink-0 items-center gap-2">
           <button
+            ref={searchTriggerRef}
             type="button"
             onClick={onOpenSearch}
-            className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-ink-muted transition-colors hover:border-border-strong hover:text-ink sm:w-64 sm:justify-between"
+            className="ui-btn justify-between px-3 sm:w-60"
+            aria-label="فتح البحث السريع في الدروس"
           >
             <span className="flex items-center gap-2">
-              <Search className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">ابحث في الدروس والدهاليز...</span>
+              <Search className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+              <span className="hidden sm:inline">ابحث في الدروس...</span>
               <span className="sm:hidden">بحث</span>
             </span>
-            <kbd className="hidden rounded border border-border bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-ink-muted sm:inline-block">
+            <kbd
+              dir="ltr"
+              className="hidden rounded border border-border bg-elevated px-1.5 py-0.5 font-mono text-[11px] text-ink-muted sm:inline-block"
+            >
               Ctrl K
             </kbd>
           </button>
 
-          {/* Real Progress Counter */}
-          <Link
-            to="/"
-            title="نسبة إتمام الدروس"
-            className="hidden items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-mono text-xs text-ink-secondary transition-colors hover:border-border-strong hover:text-ink md:inline-flex"
-          >
-            <BookOpenCheck className="h-3.5 w-3.5 text-accent" />
-            <span>
-              {completedCount}/{totalLessons}
-            </span>
-          </Link>
+          {/* Only show global counter on Home to preserve strict subject isolation inside Subject/Lesson views */}
+          {!isIsolatedView && (
+            <div
+              title="الدروس المكتملة من إجمالي المسارات"
+              className="hidden min-h-10 items-center gap-1.5 rounded-[var(--radius-control)] border border-border bg-surface px-2.5 font-mono text-xs text-ink-secondary md:inline-flex"
+            >
+              <BookOpenCheck className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              <bdi dir="ltr">
+                {completedCount}/{totalLessons}
+              </bdi>
+            </div>
+          )}
 
-          {/* Theme Toggle */}
           <button
             type="button"
             onClick={toggleTheme}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
-            aria-label={theme === 'dark' ? 'التبديل للوضع الفاتح' : 'التبديل للوضع الداكن'}
+            className="ui-btn-icon"
+            aria-label={theme === 'dark' ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الداكن'}
             title={theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن'}
           >
-            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            {theme === 'dark' ? (
+              <Sun className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Moon className="h-4 w-4" aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>

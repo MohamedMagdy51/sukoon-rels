@@ -187,7 +187,7 @@ export default function StateLab() {
                 onClick={handleImmutableUpdate}
                 className="rounded-lg border border-success/45 bg-success/12 px-3.5 py-2 font-mono text-xs font-semibold text-success hover:bg-success/20"
               >
-                ✅ setUser(p =&gt; (&#123;...p, age: p.age + 1&#125;))
+                {`✅ setUser(p => ({ ...p, age: p.age + 1 }))`}
               </button>
             </div>
           </div>

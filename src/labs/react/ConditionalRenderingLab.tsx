@@ -48,8 +48,8 @@ function DraftBox({ label }: { label: string }) {
         type="text"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="اكتب أي مسودة هنا ثم اخفِ وأظهر..."
-        className="w-full rounded-md border border-border bg-surface px-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+        aria-label={`مسودة نصية لـ ${label}`}
+        className="ui-input px-3 py-1.5 text-xs"
       />
     </div>
   );
@@ -144,8 +144,8 @@ export default function ConditionalRenderingLab() {
             </div>
 
             {/* Case C: Two && slots */}
-            <div className="space-y-2.5 rounded-lg border border-sky-500/35 bg-surface p-3.5">
-              <div className="text-xs font-bold text-sky-400">✅ اتنين && (تغيير الـ Slot)</div>
+            <div className="space-y-2.5 rounded-lg border border-info/40 bg-surface p-3.5">
+              <div className="text-xs font-bold text-info">✅ اتنين && (تغيير الـ Slot)</div>
               <code className="block rounded bg-code-bg p-2 text-[11px] text-ink-secondary">
                 {`{isA && <Counter/>}\n{!isA && <Counter/>}`}
               </code>

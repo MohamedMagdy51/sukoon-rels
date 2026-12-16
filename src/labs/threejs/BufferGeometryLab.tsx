@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+import { SCENE_PALETTE } from './scenePalette';
+
 type Mode = 'winding' | 'box24vs8' | 'dynamic';
 
 function createShared8VertexBox(): THREE.BufferGeometry {
@@ -58,7 +60,7 @@ export default function BufferGeometryLab() {
     if (!el) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0c0f16');
+    scene.background = new THREE.Color(SCENE_PALETTE.background);
 
     const camera = new THREE.PerspectiveCamera(50, el.clientWidth / el.clientHeight, 0.1, 100);
     camera.position.set(0, 1.3, 4.2);
@@ -85,7 +87,7 @@ export default function BufferGeometryLab() {
     triGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ccwPos), 3));
     triGeom.computeVertexNormals();
     const triMat = new THREE.MeshStandardMaterial({
-      color: '#e5a93b',
+      color: SCENE_PALETTE.amber,
       roughness: 0.4,
       metalness: 0.1,
     });
@@ -95,7 +97,7 @@ export default function BufferGeometryLab() {
     const box24Geom = new THREE.BoxGeometry(1.7, 1.7, 1.7);
     const box8Geom = createShared8VertexBox();
     const boxMat = new THREE.MeshStandardMaterial({
-      color: '#34d399',
+      color: SCENE_PALETTE.emerald,
       roughness: 0.35,
       metalness: 0.15,
     });
@@ -109,7 +111,7 @@ export default function BufferGeometryLab() {
     const wavePosAttr = waveGeom.attributes.position as THREE.BufferAttribute;
     wavePosAttr.setUsage(THREE.DynamicDrawUsage);
     const waveMat = new THREE.MeshStandardMaterial({
-      color: '#38bdf8',
+      color: SCENE_PALETTE.sky,
       roughness: 0.35,
       metalness: 0.1,
       side: THREE.DoubleSide,
@@ -329,11 +331,11 @@ export default function BufferGeometryLab() {
       </div>
 
       {/* WebGL Viewport */}
-      <div className="relative overflow-hidden rounded-xl border border-border-strong bg-[#0c0f16]">
+      <div className="relative overflow-hidden rounded-lg border border-border-strong bg-canvas">
         <div ref={containerRef} className="h-72 w-full sm:h-80" />
         <div
           dir="ltr"
-          className="pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap gap-2 rounded-md border border-white/10 bg-black/70 px-2.5 py-1.5 font-mono text-[11px] text-slate-200"
+          className="pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap gap-2 rounded bg-scrim px-2.5 py-1.5 font-mono text-xs text-ink"
         >
           <span>Vertices: {stats.vertices}</span>
           <span>|</span>
