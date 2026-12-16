@@ -43,6 +43,10 @@ function BidiText({ text }: { text: string }) {
     <>
       {parts.map((part, i) => {
         if (!part) return null;
+        // Odd indices are captured code/English tokens; even indices are surrounding Arabic prose
+        if (i % 2 === 0) {
+          return <span key={i}>{part}</span>;
+        }
         const isCodeLike =
           part.startsWith('<') ||
           part.includes('(') ||
@@ -61,14 +65,11 @@ function BidiText({ text }: { text: string }) {
             </bdi>
           );
         }
-        if (/^[A-Za-z]/.test(part)) {
-          return (
-            <bdi key={i} dir="ltr" className="inline">
-              {part}
-            </bdi>
-          );
-        }
-        return <span key={i}>{part}</span>;
+        return (
+          <bdi key={i} dir="ltr" className="inline">
+            {part}
+          </bdi>
+        );
       })}
     </>
   );
