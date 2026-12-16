@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Search, X } from 'lucide-react';
+import { resolveCategoryMeta } from '../data/categories';
 import { catalog } from '../lib/content';
 import { CategoryIcon } from './CategoryIcon';
 
 interface SearchModalProps {
   isOpen: boolean;
+  activeCategoryId?: string;
   onClose: () => void;
 }
 
-export function SearchModal({ isOpen, onClose }: SearchModalProps) {
+export function SearchModal({ isOpen, activeCategoryId, onClose }: SearchModalProps) {
   const [query, setQuery] = useState('');
+  const [scopeToCurrent, setScopeToCurrent] = useState(Boolean(activeCategoryId));
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
@@ -19,14 +22,22 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
     if (!isOpen) return;
     setQuery('');
     setActiveIndex(0);
+    setScopeToCurrent(Boolean(activeCategoryId));
     const frame = requestAnimationFrame(() => inputRef.current?.focus());
     return () => cancelAnimationFrame(frame);
-  }, [isOpen]);
+  }, [isOpen, activeCategoryId]);
+
+  const activeCategoryMeta = activeCategoryId ? resolveCategoryMeta(activeCategoryId) : undefined;
 
   const results = useMemo(() => {
+    const pool =
+      scopeToCurrent && activeCategoryId
+        ? catalog.allLessons.filter((l) => l.categoryId === activeCategoryId)
+        : catalog.allLessons;
+
     const q = query.trim().toLowerCase();
     if (!q) {
-      return catalog.allLessons.map((lesson) => ({
+      return pool.map((lesson) => ({
         lesson,
         category: catalog.categories.find((c) => c.meta.id === lesson.categoryId)!.meta,
         matchedHeading: undefined as string | undefined,
@@ -39,7 +50,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
       matchedHeading?: string;
     }[] = [];
 
-    for (const lesson of catalog.allLessons) {
+    for (const lesson of pool) {
       const category = catalog.categories.find((c) => c.meta.id === lesson.categoryId)!.meta;
       const inTitle =
         lesson.title.toLowerCase().includes(q) ||
@@ -58,11 +69,11 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
     }
 
     return matched;
-  }, [query]);
+  }, [query, scopeToCurrent, activeCategoryId]);
 
   useEffect(() => {
     setActiveIndex(0);
-  }, [query]);
+  }, [query, scopeToCurrent]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -107,7 +118,11 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="ابحث عن مفهوم، دهليز، Hook، Shader، أو Bug (مثلاً: Z-Fighting، key، Fiber)..."
+            placeholder={
+              scopeToCurrent && activeCategoryMeta
+                ? `ابحث داخل دروس ${activeCategoryMeta.name} فقط...`
+                : 'ابحث عن مفهوم، دهليز، Hook، Shader، أو Bug...'
+            }
             className="w-full bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none"
           />
           <button
@@ -120,7 +135,35 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
           </button>
         </div>
 
-        <div className="max-h-[58vh] overflow-y-auto p-2">
+        {/* Scope switcher when inside a specific subject */}
+        {activeCategoryMeta && (
+          <div className="flex items-center gap-2 border-b border-border bg-elevated/40 px-4 py-2 text-xs">
+            <button
+              type="button"
+              onClick={() => setScopeToCurrent(true)}
+              className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
+                scopeToCurrent
+                  ? 'bg-accent text-accent-ink'
+                  : 'text-ink-secondary hover:bg-elevated hover:text-ink'
+              }`}
+            >
+              داخل {activeCategoryMeta.name} فقط
+            </button>
+            <button
+              type="button"
+              onClick={() => setScopeToCurrent(false)}
+              className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
+                !scopeToCurrent
+                  ? 'bg-accent text-accent-ink'
+                  : 'text-ink-secondary hover:bg-elevated hover:text-ink'
+              }`}
+            >
+              كل المواد
+            </button>
+          </div>
+        )}
+
+        <div className="max-h-[54vh] overflow-y-auto p-2">
           {results.length === 0 ? (
             <div className="py-12 text-center text-sm text-ink-muted">
               لا توجد نتائج مطابقة لـ &ldquo;{query}&rdquo;
@@ -154,7 +197,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                             <span className="font-mono text-xs text-ink-muted">
                               {item.lesson.number}
                             </span>
-                            <span className="truncate text-sm font-medium text-ink">
+                            <span className="truncate text-sm font-semibold text-ink">
                               {item.lesson.title}
                             </span>
                           </div>

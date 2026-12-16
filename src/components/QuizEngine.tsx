@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import {
   Award,
   CheckCircle2,
@@ -72,12 +74,32 @@ function BidiText({ text }: { text: string }) {
   );
 }
 
+gsap.registerPlugin(useGSAP);
+
 export function QuizEngine({ lessonId, lessonTitle, questions }: QuizEngineProps) {
   const { quizResults, recordQuizResult } = useAppState();
   const [mode, setMode] = useState<'practice' | 'exam'>('practice');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
+  const questionBodyRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add({ reduceMotion: '(prefers-reduced-motion: reduce)' }, (context) => {
+        const reduce = context.conditions?.reduceMotion ?? false;
+        gsap.from('.quiz-q-stage', {
+          y: reduce ? 0 : 10,
+          autoAlpha: 0,
+          duration: reduce ? 0 : 0.28,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity,visibility',
+        });
+      });
+    },
+    { scope: questionBodyRef, dependencies: [currentIndex, lessonId], revertOnUpdate: true }
+  );
 
   // Reset quiz state whenever switching to another lesson
   useEffect(() => {
@@ -238,7 +260,8 @@ export function QuizEngine({ lessonId, lessonTitle, questions }: QuizEngineProps
       </div>
 
       {/* Active Question Body */}
-      <div className="p-5 sm:p-6">
+      <div ref={questionBodyRef} className="p-5 sm:p-6">
+        <div className="quiz-q-stage">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-xs font-medium text-ink-muted">
             السؤال {currentIndex + 1} من {questions.length}
@@ -336,6 +359,7 @@ export function QuizEngine({ lessonId, lessonTitle, questions }: QuizEngineProps
             </p>
           </div>
         )}
+        </div>
 
         {/* Footer Controls */}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">

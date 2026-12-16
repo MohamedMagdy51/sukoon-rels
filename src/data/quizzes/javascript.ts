@@ -103,5 +103,132 @@ parent.addEventListener('click', () => console.log('E'));`,
       explanation:
         'React 17+ بتعمل Event Delegation على مستوى #root container. الـ Native listener المعلق على العنصر الداخلي أعمق من #root، فيشتغل أولاً؛ ولو عمل stopPropagation()، الحدث عمره ما هيوصل لـ #root عشان React تسمعه!',
     },
+    {
+      id: 'jep-8',
+      difficulty: 'تتبع كود',
+      prompt: 'في الكود التالي، إيه اللي هيطبع لما تدوس على الزرار btn؟',
+      code: `btn.addEventListener('click', (e) => {
+  console.log('1');
+  e.stopPropagation();
+});
+btn.addEventListener('click', () => {
+  console.log('2');
+});
+parent.addEventListener('click', () => {
+  console.log('3');
+});`,
+      codeLang: 'js',
+      options: ['1 فقط', '1 ثم 2 (لأن stopPropagation توقف الصعود لـ parent لكن تسيب باقي الـ listeners على نفس العنصر btn تشتغل)', '1 ثم 2 ثم 3', '1 ثم 3'],
+      correctIndex: 1,
+      explanation:
+        'e.stopPropagation() تمنع انتقال الحدث إلى parent (3)، لكنها لا توقف Listener #2 المسجل على نفس العنصر btn! لإيقاف #2 أيضاً لازم e.stopImmediatePropagation().',
+    },
+    {
+      id: 'jep-9',
+      difficulty: 'فخ شائع',
+      prompt: 'عايز تعمل Event Delegation على <form> عشان تعرف إمتى أي <input> جواها أخد أو فقد الـ Focus. ليه focus و blur مش هيشتغلوا في الـ Bubbling، وإيه بدائلهم الرسمية؟',
+      options: [
+        'استخدم click و keydown بدلهم',
+        'لأن focus و blur مش بيعملوا Bubbling؛ البديل الرسمي اللي بيعمل Bubbling هو focusin و focusout (أو استخدام focus/blur مع { capture: true })',
+        'لأن <form> مبيقبلش listeners',
+        'لازم تكتب focus.bubbles = true',
+      ],
+      correctIndex: 1,
+      explanation:
+        'أحداث focus و blur و mouseenter و mouseleave لا تعمل Bubbling. للـ Delegation استخدم focusin / focusout أو مرحلة Capturing.',
+    },
+    {
+      id: 'jep-10',
+      difficulty: 'تتبع كود',
+      prompt: 'إيه اللي هيحصل لو ناديت e.stopPropagation() جوه Listener على grandparent في مرحلة الـ Capturing ({ capture: true }) لما المستخدم يدوس على child؟',
+      code: `grandparent.addEventListener('click', (e) => {
+  console.log('grand capture');
+  e.stopPropagation();
+}, { capture: true });
+
+child.addEventListener('click', () => {
+  console.log('child clicked');
+});`,
+      codeLang: 'js',
+      options: [
+        'child clicked هيطبع الأول وبعدين grand capture',
+        'grand capture بس هيطبع، والحدث هيموت في الطريق ومش هيوصل لـ child أصلاً!',
+        'stopPropagation مش بتشتغل في Capturing، بتشتغل في Bubbling بس',
+        'هيرمي Error لأننا لسه موصلناش للـ Target',
+      ],
+      correctIndex: 1,
+      explanation:
+        'stopPropagation بتوقف الحدث في أي مرحلة! لو اتنادت في Capturing من فوق، الحدث يتوقف قبل ما ينزل يوصل للـ Target أصلاً.',
+    },
+    {
+      id: 'jep-11',
+      difficulty: 'معماري',
+      prompt: 'ليه مهندسين الـ Senior بيحذروا من استخدام e.stopPropagation() عمّال على بطال لحل مشاكل الـ UI (زي منع قفل Dropdown)؟',
+      options: [
+        'لأنها بطيئة جداً في الـ CPU',
+        'لأنها بتعمل "منطقة ميتة" في الصفحة فتكسر أي Dropdown أو Modal تاني معتمد على Click-outside على document، وكمان بتعمي أنظمة الـ Analytics trackers اللي بتسمع فوق!',
+        'لأنها بتوقف كمان e.preventDefault()',
+        'لأنها هتتلغي من المتصفحات قريباً',
+      ],
+      correctIndex: 1,
+      explanation:
+        'إيقاف الانتشار يكسر التواصل بين أجزاء الصفحة المستقلة. البديل الأنضف في Click-outside هو فحص هل الكليك داخل العنصر أم لا عبر !menu.contains(e.target) أو e.composedPath().',
+    },
+    {
+      id: 'jep-12',
+      difficulty: 'تحت الكبوت',
+      prompt: 'إيه فايدة دالة event.composedPath() وإمتى بتكون أقوى من e.target.closest()؟',
+      options: [
+        'بترجع مسار ملف الـ JS اللي حصل فيه الحدث',
+        'بترجع Array بالمسار الكامل للعناصر اللي الحدث بيمر بيها من أعمق عنصر حتى window (حتى عبر حدود Shadow DOM، وكمان تفضل صحيحة لو العنصر اتشال من الـ DOM لحظة الكليك!)',
+        'بتلغي الـ Capturing وتسرّع الـ Bubbling',
+        'بترجع إحداثيات الماوس x و y فقط',
+      ],
+      correctIndex: 1,
+      explanation:
+        'composedPath() تحفظ لقطة للمسار الكامل وقت انطلاق الحدث، فممتازة مع Shadow DOM ومع حالات Click-outside لو زرار جوه قائمة بيتمسح نفسه من الـ DOM أثناء الكليك!',
+    },
+    {
+      id: 'jep-13',
+      difficulty: 'تحت الكبوت',
+      prompt: 'عملت React Portal: createPortal(<Modal />, document.body). الـ Modal في الـ HTML DOM موجودة مباشرة تحت <body> بره الـ <div onClick={handleParent}> بتاع الأب. لو دوست جوه الـ Modal، هل handleParent هيشتغل؟',
+      options: [
+        'لأ، لأن في الـ HTML DOM الـ Modal مش ابن لـ <div onClick>',
+        'نعم هيشتغل! لأن React بتمرر الـ Synthetic Events بالـ Bubbling حسب الـ React Component Tree مش الـ HTML DOM Tree!',
+        'هيشتغل فقط لو فعلت onClickCapture',
+        'هيضرب Warning في الكونسول',
+      ],
+      correctIndex: 1,
+      explanation:
+        'دهليز مهم جداً في React Portals: رغم إن العنصر مرسوم في مكان تاني في الـ DOM، شجرة React ما زالت تعتبره ابناً للـ Parent Component، فالأحداث تعمل Bubbling عبر شجرة React عادي جداً!',
+    },
+    {
+      id: 'jep-14',
+      difficulty: 'فخ شائع',
+      prompt: 'ليه في الـ Event Delegation الاحترافية على <ul> جواه قائمة فرعية متداخلة، ما نكتفيش بـ const item = e.target.closest("li") وبنضيف شرط && menu.contains(item)؟',
+      options: [
+        'عشان لو menu نفسه جوه <li> أب خارجي في الصفحة، closest("li") لو اتداس على فراغ جوه menu ممكن تطلع لفوق وتلقط الـ <li> اللي بره menu!',
+        'عشان closest() بترجع String مش DOM Element',
+        'عشان contains() بتوقف الـ Bubbling تلقائياً',
+        'ملوش لازمة، مجرد كود إضافي',
+      ],
+      correctIndex: 0,
+      explanation:
+        'closest() تصعد في الشجرة حتى <html> بدون توقف! لو ضغطت على padding فاضي في الـ <ul> وكان الـ <ul> نفسه داخل <li> خارجي، closest("li") هتجيبه — وشرط menu.contains(item) يمنع الخطأ ده.',
+    },
+    {
+      id: 'jep-15',
+      difficulty: 'تتبع كود',
+      prompt: 'ما هي القيم الرقمية الرسمية لخاصية event.eventPhase في مراحل الانتشار التلاتة (Capturing ثم Target ثم Bubbling)؟ وكيف تفحص برمجياً هل الحدث بيعمل Bubble أم لا؟',
+      options: [
+        '0 ثم 1 ثم 2 | الفحص بـ event.canBubble',
+        '1 (Capturing) ثم 2 (Target) ثم 3 (Bubbling) | الفحص بـ event.bubbles (true أو false)',
+        '3 ثم 2 ثم 1 | الفحص بـ event.isBubbling',
+        '1 (Bubbling) ثم 2 (Target) ثم 3 (Capturing) | الفحص بـ event.bubbles',
+      ],
+      correctIndex: 1,
+      explanation:
+        'وفقاً لمواصفات W3C DOM Events: CAPTURING_PHASE = 1، AT_TARGET = 2، BUBBLING_PHASE = 3، وخاصية event.bubbles تخبرك فوراً هل الحدث يتصاعد أم لا.',
+    },
   ],
 };

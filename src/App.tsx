@@ -10,7 +10,9 @@ function AppShell() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
-  const isLessonRoute = location.pathname.startsWith('/lesson/');
+  const lessonMatch = location.pathname.match(/^\/lesson\/([^/]+)\//);
+  const activeCategoryId = lessonMatch ? lessonMatch[1] : undefined;
+  const isLessonRoute = Boolean(activeCategoryId);
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -49,7 +51,11 @@ function AppShell() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 
-      <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+      <SearchModal
+        isOpen={searchOpen}
+        activeCategoryId={activeCategoryId}
+        onClose={() => setSearchOpen(false)}
+      />
     </div>
   );
 }

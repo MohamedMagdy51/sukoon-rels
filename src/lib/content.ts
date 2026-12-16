@@ -198,10 +198,15 @@ export function getAdjacentLessons(lessonId: string): {
   prev?: Lesson;
   next?: Lesson;
 } {
-  const index = catalog.allLessons.findIndex((l) => l.id === lessonId);
+  const current = catalog.lessonMap.get(lessonId);
+  if (!current) return {};
+  const category = catalog.categories.find((c) => c.meta.id === current.categoryId);
+  if (!category) return {};
+
+  const index = category.lessons.findIndex((l) => l.id === lessonId);
   if (index === -1) return {};
   return {
-    prev: index > 0 ? catalog.allLessons[index - 1] : undefined,
-    next: index < catalog.allLessons.length - 1 ? catalog.allLessons[index + 1] : undefined,
+    prev: index > 0 ? category.lessons[index - 1] : undefined,
+    next: index < category.lessons.length - 1 ? category.lessons[index + 1] : undefined,
   };
 }

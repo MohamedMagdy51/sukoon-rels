@@ -4,8 +4,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Readex Pro", system-ui, -apple-system, sans-serif;
+  --font-heading: "Cairo", "Readex Pro", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-bg: var(--token-bg);
   --color-surface: var(--token-surface);
@@ -71,6 +72,13 @@ html[data-theme="light"] {
     overflow-x: hidden;
   }
 
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+  }
+
   code,
   pre,
   kbd {
@@ -101,8 +109,8 @@ html[data-theme="light"] {
 
 /* Editorial Markdown Prose */
 .editorial-prose {
-  font-size: 1.03rem;
-  line-height: 1.92;
+  font-size: 1.04rem;
+  line-height: 2;
   color: var(--token-ink);
 }
 
@@ -111,8 +119,9 @@ html[data-theme="light"] {
 }
 
 .editorial-prose h2 {
-  font-size: 1.48rem;
-  font-weight: 700;
+  font-family: var(--font-heading);
+  font-size: 1.55rem;
+  font-weight: 800;
   line-height: 1.4;
   letter-spacing: -0.01em;
   color: var(--token-ink);
@@ -123,8 +132,9 @@ html[data-theme="light"] {
 }
 
 .editorial-prose h3 {
-  font-size: 1.18rem;
-  font-weight: 600;
+  font-family: var(--font-heading);
+  font-size: 1.24rem;
+  font-weight: 700;
   line-height: 1.45;
   color: var(--token-ink);
   margin-top: 2.1rem;
@@ -132,8 +142,9 @@ html[data-theme="light"] {
 }
 
 .editorial-prose h4 {
-  font-size: 1.04rem;
-  font-weight: 600;
+  font-family: var(--font-heading);
+  font-size: 1.08rem;
+  font-weight: 700;
   color: var(--token-ink);
   margin-top: 1.5rem;
   margin-bottom: 0.5rem;
