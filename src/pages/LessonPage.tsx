@@ -1,0 +1,266 @@
+import { Suspense, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Circle,
+  Clock,
+  FlaskConical,
+  Home,
+  ShieldAlert,
+} from 'lucide-react';
+import { CategoryIcon } from '../components/CategoryIcon';
+import { LessonSidebar } from '../components/LessonSidebar';
+import { MarkdownRenderer } from '../components/MarkdownRenderer';
+import { QuizEngine } from '../components/QuizEngine';
+import { TableOfContents } from '../components/TableOfContents';
+import { resolveCategoryMeta } from '../data/categories';
+import { getQuizForLesson } from '../data/quizzes';
+import { getLabComponent } from '../labs';
+import { getAdjacentLessons, getLessonByParams } from '../lib/content';
+import { useAppState } from '../lib/storage';
+
+interface LessonPageProps {
+  sidebarOpen: boolean;
+  onCloseSidebar: () => void;
+}
+
+export function LessonPage({ sidebarOpen, onCloseSidebar }: LessonPageProps) {
+  const { categoryId, slug } = useParams();
+  const lesson = getLessonByParams(categoryId, slug);
+  const { readLessons, toggleLessonRead } = useAppState();
+  const [labKey, setLabKey] = useState(0);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [categoryId, slug]);
+
+  if (!lesson) {
+    return (
+      <div className="mx-auto flex min-h-[70vh] max-w-xl flex-col items-center justify-center px-4 text-center">
+        <div className="font-mono text-sm text-accent">404</div>
+        <h1 className="mt-2 text-2xl font-bold text-ink">الدرس غير موجود</h1>
+        <p className="mt-2 text-sm text-ink-secondary">
+          تأكد من رابط الدرس أو ارجع للفهرس الرئيسي لاختيار مفهوم من التصنيفات المتاحة.
+        </p>
+        <Link
+          to="/"
+          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink"
+        >
+          <Home className="h-4 w-4" />
+          العودة للرئيسية
+        </Link>
+      </div>
+    );
+  }
+
+  const category = resolveCategoryMeta(lesson.categoryId);
+  const LabComponent = getLabComponent(lesson.id);
+  const quizQuestions = getQuizForLesson(lesson.id);
+  const { prev, next } = getAdjacentLessons(lesson.id);
+  const isRead = Boolean(readLessons[lesson.id]);
+
+  function jumpTo(id: string) {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  return (
+    <div className="mx-auto flex max-w-[1440px]">
+      {/* Right Sidebar (RTL Navigation Tree) */}
+      <LessonSidebar
+        activeLessonId={lesson.id}
+        mobileOpen={sidebarOpen}
+        onCloseMobile={onCloseSidebar}
+      />
+
+      {/* Main Reading Canvas */}
+      <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 lg:px-12">
+        <article className="mx-auto max-w-[78ch]">
+          {/* Breadcrumbs */}
+          <nav
+            aria-label="مسار التنقل"
+            className="mb-5 flex flex-wrap items-center gap-2 text-xs text-ink-muted"
+          >
+            <Link to="/" className="transition-colors hover:text-ink">
+              الرئيسية
+            </Link>
+            <span>/</span>
+            <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary">
+              <CategoryIcon
+                icon={category.icon}
+                className="h-3.5 w-3.5"
+                style={{ color: category.accent }}
+              />
+              {category.name}
+            </span>
+            <span>/</span>
+            <span className="font-mono text-accent">{lesson.number}</span>
+          </nav>
+
+          {/* Lesson Masthead */}
+          <header className="mb-8 border-b border-border pb-7">
+            <h1 className="text-2xl font-bold leading-tight tracking-tight text-ink sm:text-3xl">
+              {lesson.fullTitle}
+            </h1>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1 font-mono">
+                  <Clock className="h-3.5 w-3.5 text-ink-muted" />
+                  {lesson.readingMinutes} دقائق قراءة
+                </span>
+
+                {LabComponent && (
+                  <button
+                    type="button"
+                    onClick={() => jumpTo('interactive-lab')}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1 transition-colors hover:border-accent/60 hover:text-accent"
+                  >
+                    <FlaskConical className="h-3.5 w-3.5 text-accent" />
+                    المعمل العملي
+                  </button>
+                )}
+
+                {quizQuestions && (
+                  <button
+                    type="button"
+                    onClick={() => jumpTo('lesson-quiz')}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1 transition-colors hover:border-accent/60 hover:text-accent"
+                  >
+                    <ShieldAlert className="h-3.5 w-3.5 text-accent" />
+                    اختبار الفهم ({quizQuestions.length})
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => toggleLessonRead(lesson.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  isRead
+                    ? 'border-success/50 bg-success/12 text-success'
+                    : 'border-border bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
+                }`}
+              >
+                {isRead ? (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    تمت القراءة
+                  </>
+                ) : (
+                  <>
+                    <Circle className="h-3.5 w-3.5" />
+                    تحديد كمقروء
+                  </>
+                )}
+              </button>
+            </div>
+          </header>
+
+          {/* Full Deep Markdown Content */}
+          <MarkdownRenderer markdown={lesson.bodyMarkdown} />
+
+          {/* Interactive Practical Lab */}
+          {LabComponent && (
+            <section
+              id="interactive-lab"
+              className="mt-14 scroll-mt-24 overflow-hidden rounded-xl border border-border bg-surface"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-elevated/60 px-5 py-4 sm:px-6">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <FlaskConical className="h-4.5 w-4.5 text-accent" />
+                    <h2 className="text-lg font-bold text-ink">
+                      المعمل العملي التفاعلي — جرّب الفكرة بعينك
+                    </h2>
+                  </div>
+                  <p className="mt-0.5 text-xs text-ink-secondary">
+                    بيئة تطبيقية حقيقية بتشغّل السيناريوهات والـ Bugs المذكورة في الشرح لحظياً.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLabKey((k) => k + 1)}
+                  className="rounded-md border border-border bg-bg px-2.5 py-1 font-mono text-[11px] text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+                >
+                  Reset Lab
+                </button>
+              </div>
+
+              <div className="p-5 sm:p-6">
+                <Suspense
+                  fallback={
+                    <div className="flex h-64 items-center justify-center rounded-lg border border-border bg-bg font-mono text-xs text-ink-muted">
+                      جاري تحميل المعمل التفاعلي...
+                    </div>
+                  }
+                >
+                  <LabComponent key={`${lesson.id}-${labKey}`} />
+                </Suspense>
+              </div>
+            </section>
+          )}
+
+          {/* Hard Senior Quiz */}
+          {quizQuestions && quizQuestions.length > 0 && (
+            <div className="mt-12">
+              <QuizEngine
+                lessonId={lesson.id}
+                lessonTitle={lesson.title}
+                questions={quizQuestions}
+              />
+            </div>
+          )}
+
+          {/* Prev / Next Navigation Footer */}
+          <nav
+            aria-label="التنقل بين الدروس"
+            className="mt-12 grid gap-3 border-t border-border pt-8 sm:grid-cols-2"
+          >
+            {prev ? (
+              <Link
+                to={`/lesson/${prev.categoryId}/${prev.slug}`}
+                className="group flex flex-col rounded-xl border border-border bg-surface p-4 transition-colors hover:border-border-strong hover:bg-elevated/50"
+              >
+                <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
+                  <ArrowRight className="h-3.5 w-3.5" />
+                  الدرس السابق
+                </span>
+                <span className="mt-1 text-sm font-semibold text-ink group-hover:text-accent">
+                  {prev.number} · {prev.title}
+                </span>
+              </Link>
+            ) : (
+              <div />
+            )}
+
+            {next ? (
+              <Link
+                to={`/lesson/${next.categoryId}/${next.slug}`}
+                className="group flex flex-col items-end rounded-xl border border-border bg-surface p-4 text-left transition-colors hover:border-border-strong hover:bg-elevated/50"
+              >
+                <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
+                  الدرس التالي
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                </span>
+                <span className="mt-1 text-sm font-semibold text-ink group-hover:text-accent">
+                  {next.number} · {next.title}
+                </span>
+              </Link>
+            ) : (
+              <div />
+            )}
+          </nav>
+        </article>
+      </main>
+
+      {/* Left Sidebar (RTL Table of Contents) */}
+      <TableOfContents
+        headings={lesson.headings}
+        hasInteractiveLab={Boolean(LabComponent)}
+        hasQuiz={Boolean(quizQuestions && quizQuestions.length > 0)}
+      />
+    </div>
+  );
+}

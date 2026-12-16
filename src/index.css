@@ -1,0 +1,211 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-bg: var(--token-bg);
+  --color-surface: var(--token-surface);
+  --color-elevated: var(--token-elevated);
+  --color-code-bg: var(--token-code-bg);
+  --color-border: var(--token-border);
+  --color-border-strong: var(--token-border-strong);
+  --color-ink: var(--token-ink);
+  --color-ink-secondary: var(--token-ink-secondary);
+  --color-ink-muted: var(--token-ink-muted);
+  --color-accent: var(--token-accent);
+  --color-accent-ink: var(--token-accent-ink);
+  --color-success: var(--token-success);
+  --color-danger: var(--token-danger);
+}
+
+:root,
+html[data-theme="dark"] {
+  --token-bg: #0b0d11;
+  --token-surface: #11141b;
+  --token-elevated: #171b24;
+  --token-code-bg: #0e1117;
+  --token-border: rgba(255, 255, 255, 0.085);
+  --token-border-strong: rgba(255, 255, 255, 0.16);
+  --token-ink: #e8ecf3;
+  --token-ink-secondary: #9ca6b8;
+  --token-ink-muted: #6f7a8f;
+  --token-accent: #e5a93b;
+  --token-accent-ink: #0b0d11;
+  --token-success: #34d399;
+  --token-danger: #f87171;
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --token-bg: #f7f6f2;
+  --token-surface: #ffffff;
+  --token-elevated: #efece5;
+  --token-code-bg: #f3f1eb;
+  --token-border: rgba(17, 20, 27, 0.1);
+  --token-border-strong: rgba(17, 20, 27, 0.2);
+  --token-ink: #14171f;
+  --token-ink-secondary: #464f62;
+  --token-ink-muted: #6e7687;
+  --token-accent: #b4690e;
+  --token-accent-ink: #ffffff;
+  --token-success: #059669;
+  --token-danger: #dc2626;
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+  }
+
+  body {
+    background-color: var(--token-bg);
+    color: var(--token-ink);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  code,
+  pre,
+  kbd {
+    font-family: var(--font-mono);
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--token-border-strong);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--token-ink-muted);
+}
+
+/* Editorial Markdown Prose */
+.editorial-prose {
+  font-size: 1.03rem;
+  line-height: 1.92;
+  color: var(--token-ink);
+}
+
+.editorial-prose > *:first-child {
+  margin-top: 0;
+}
+
+.editorial-prose h2 {
+  font-size: 1.48rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--token-ink);
+  margin-top: 3rem;
+  margin-bottom: 1.1rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--token-border);
+}
+
+.editorial-prose h3 {
+  font-size: 1.18rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--token-ink);
+  margin-top: 2.1rem;
+  margin-bottom: 0.75rem;
+}
+
+.editorial-prose h4 {
+  font-size: 1.04rem;
+  font-weight: 600;
+  color: var(--token-ink);
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.editorial-prose p {
+  margin-top: 0.85rem;
+  margin-bottom: 0.85rem;
+  color: var(--token-ink);
+}
+
+.editorial-prose strong {
+  font-weight: 600;
+  color: var(--token-ink);
+}
+
+.editorial-prose ul,
+.editorial-prose ol {
+  margin-top: 0.85rem;
+  margin-bottom: 1.15rem;
+  padding-inline-start: 1.5rem;
+}
+
+.editorial-prose ul {
+  list-style-type: disc;
+}
+
+.editorial-prose ol {
+  list-style-type: decimal;
+}
+
+.editorial-prose li {
+  margin-top: 0.45rem;
+  margin-bottom: 0.45rem;
+}
+
+.editorial-prose li::marker {
+  color: var(--token-accent);
+  font-weight: 600;
+}
+
+.editorial-prose hr {
+  border: 0;
+  border-top: 1px solid var(--token-border);
+  margin: 2.5rem 0;
+}
+
+.editorial-prose blockquote {
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  background-color: var(--token-elevated);
+  border-inline-start: 3px solid var(--token-accent);
+  border-radius: 0.5rem;
+  color: var(--token-ink);
+}
+
+.editorial-prose blockquote p:first-child {
+  margin-top: 0;
+}
+
+.editorial-prose blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+.editorial-prose a {
+  color: var(--token-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.editorial-prose .katex {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-size: 1.02em;
+}
